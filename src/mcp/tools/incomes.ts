@@ -1,0 +1,91 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { getMcpContext } from "../context";
+import { dateField, monthField, registerTool } from "../registerTool";
+import { incomeService } from "../services";
+
+export function registerIncomeTools(server: McpServer): void {
+    registerTool(
+        server,
+        "list_incomes",
+        "Lista receitas lançadas no mês (recebidas e a receber), inclusive instâncias de recorrentes. Receita não tem categoria. Templates: list_recurring. Resumo: get_month_summary. month = yyyy-MM. Listar materializa recorrentes.",
+        { month: monthField },
+        async ({ month }) => {
+            const { workspaceId } = getMcpContext();
+            return incomeService.getIncomes(month, workspaceId);
+        }
+    );
+
+    registerTool(
+        server,
+        "create_income",
+        "Lança uma receita neste mês. Não use para todo mês igual — isso é create_recurring com type income. Se paid=true (recebida), walletId é obrigatório e o saldo da carteira sobe. Receita não tem categoryId.",
+        {
+            name: z.string().min(1).describe("Nome da receita"),
+            amount: z.number().describe("Valor do lançamento"),
+            dueDate: dateField.optional().describe("Data de vencimento yyyy-MM-dd"),
+            date: dateField.nullable().optional().describe("Data de recebimento yyyy-MM-dd"),
+            paid: z.boolean().optional().describe("Recebida? Se true, exige walletId"),
+            walletId: z.number().int().positive().nullable().optional().describe("Carteira; obrigatória se recebida"),
+        },
+        async (args) => {
+            const { workspaceId } = getMcpContext();
+            return incomeService.createIncome({ ...args, workspaceId });
+        }
+    );
+
+    registerTool(
+        server,
+        "update_income",
+        "Altera uma receita já lançada. Para só receber/desfazer use set_income_paid.",
+        {
+            id: z.number().int().positive().describe("ID da receita"),
+            name: z.string().min(1).optional().describe("Nome"),
+            amount: z.number().optional().describe("Valor do lançamento"),
+            dueDate: dateField.nullable().optional().describe("Vencimento yyyy-MM-dd"),
+            date: dateField.nullable().optional().describe("Data de recebimento yyyy-MM-dd"),
+            paid: z.boolean().optional().describe("Recebida?"),
+            walletId: z.number().int().positive().nullable().optional().describe("Carteira"),
+        },
+        async (args) => {
+            const { workspaceId } = getMcpContext();
+            return incomeService.updateIncome({ ...args, workspaceId }, workspaceId);
+        }
+    );
+
+    registerTool(
+        server,
+        "set_income_paid",
+        "Marca ou desmarca uma receita como recebida. Ao receber, walletId é obrigatório e o saldo da carteira é creditado. Ao desfazer, estorna.",
+        {
+            id: z.number().int().positive().describe("ID da receita"),
+            paid: z.boolean().describe("true = receber, false = desfazer recebimento"),
+            walletId: z.number().int().positive().optional().describe("Carteira obrigatória ao receber"),
+            date: dateField.nullable().optional().describe("Data do recebimento yyyy-MM-dd"),
+            amount: z.number().optional().describe("Valor a movimentar; padrão é o da receita"),
+        },
+        async (args) => {
+            const { workspaceId } = getMcpContext();
+            return incomeService.updatePaidStatus({
+                id: args.id,
+                paid: args.paid,
+                walletId: args.walletId ?? null,
+                date: args.date,
+                amount: args.amount as number,
+            }, workspaceId);
+        }
+    );
+
+    registerTool(
+        server,
+        "delete_income",
+        "Remove uma receita (soft-delete). Se estava recebida, estorna a carteira. Não apaga o template — use delete_recurring.",
+        {
+            id: z.number().int().positive().describe("ID da receita"),
+        },
+        async ({ id }) => {
+            const { workspaceId } = getMcpContext();
+            return incomeService.deleteIncome(id, workspaceId);
+        }
+    );
+}
