@@ -113,7 +113,6 @@ export class DashboardRepository {
                 FROM expenses e
                 WHERE e.workspace_id = $2
                 AND e.deleted_at IS NULL
-                AND e.recurring_transaction_id IS NULL
                 AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) >= $1::date
                 AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 GROUP BY e.category_id
