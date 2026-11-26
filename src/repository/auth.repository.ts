@@ -98,7 +98,7 @@ export class AuthRepository {
 
     async getWorkspaceMembers(workspaceId: number) {
         const { rows } = await pool.query(
-            `SELECT u.id as user_id, u.name, u.email, wm.role
+            `SELECT wm.id, u.id as user_id, u.name, u.email, u.avatar_url, wm.role
              FROM workspace_members wm
              INNER JOIN users u ON u.id = wm.user_id
              WHERE wm.workspace_id = $1
@@ -109,12 +109,42 @@ export class AuthRepository {
     }
 
     async removeWorkspaceMember(workspaceId: number, userId: number): Promise<boolean> {
-        const { rowCount } = await pool.query(
-            `DELETE FROM workspace_members
-             WHERE workspace_id = $1 AND user_id = $2 AND role <> 'owner'`,
-            [workspaceId, userId]
-        );
-        return (rowCount ?? 0) > 0;
+        const client = await pool.connect();
+        try {
+            await client.query("BEGIN");
+            const { rows } = await client.query(
+                `SELECT id FROM workspace_members
+                 WHERE workspace_id = $1 AND user_id = $2 AND role <> 'owner'`,
+                [workspaceId, userId]
+            );
+            if (!rows.length) {
+                await client.query("ROLLBACK");
+                return false;
+            }
+
+            const memberId = rows[0].id;
+            const tables = ["expenses", "incomes", "recurring_transactions", "wallets"];
+            for (const table of tables) {
+                await client.query(
+                    `UPDATE ${table}
+                     SET member_id = NULL
+                     WHERE member_id = $1 AND workspace_id = $2`,
+                    [memberId, workspaceId]
+                );
+            }
+
+            await client.query(
+                `DELETE FROM workspace_members WHERE id = $1`,
+                [memberId]
+            );
+            await client.query("COMMIT");
+            return true;
+        } catch (error) {
+            await client.query("ROLLBACK");
+            throw error;
+        } finally {
+            client.release();
+        }
     }
 
     async updateWorkspaceName(workspaceId: number, name: string): Promise<Workspace | null> {

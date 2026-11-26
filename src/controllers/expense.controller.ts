@@ -47,8 +47,19 @@ export class ExpenseController {
             return res.status(400).json({ errors: parsedParams.error.flatten() });
         }
         const workspaceId = req.workspaceId!;
-        const deleted = await this.expensesService.deleteExpense(parsedParams.data.id, workspaceId);
+        const scope = req.query.scope === "unpaid" ? "unpaid" : undefined;
+        const deleted = await this.expensesService.deleteExpense(parsedParams.data.id, workspaceId, scope);
         return res.status(200).json(deleted);
+    }
+
+    getInvoiceCycle = async (req: Request, res: Response): Promise<Response> => {
+        const parsedParams = idParamSchema.safeParse(req.params);
+        if (!parsedParams.success) {
+            return res.status(400).json({ errors: parsedParams.error.flatten() });
+        }
+        const workspaceId = req.workspaceId!;
+        const cycle = await this.expensesService.getInvoiceCycle(parsedParams.data.id, workspaceId);
+        return res.status(200).json(cycle);
     }
 
     updatePaidStatus = async (req: Request, res: Response): Promise<Response> => {

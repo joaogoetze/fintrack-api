@@ -27,9 +27,11 @@ export const workspaceMemberSchema = z.object({
 });
 
 export const workspaceMemberListItemSchema = z.object({
+    id: z.number(),
     userId: z.number(),
     name: z.string(),
     email: z.string().email(),
+    avatarUrl: z.string().nullable().optional(),
     role: z.enum(["owner", "member"]),
 });
 

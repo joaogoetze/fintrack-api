@@ -6,12 +6,13 @@ export class IncomeRepository {
 
     async getIncomes(month: string, workspaceId: number): Promise<IncomeItem[]> {
         const { rows } = await pool.query(`
-            SELECT i.*, w.name as wallet_name
+            SELECT i.*, w.name as wallet_name, pm.name as payment_method_name
             FROM incomes i
             LEFT JOIN wallets w ON i.wallet_id = w.id
+            LEFT JOIN payment_methods pm ON i.payment_method_id = pm.id
             WHERE i.workspace_id = $1
-            AND COALESCE(i.date, i.due_date, i.created_at::date, now()::date) >= $2::date
-            AND COALESCE(i.date, i.due_date, i.created_at::date, now()::date) < ($2::date + INTERVAL '1 month')
+            AND COALESCE(i.due_date, i.date, i.created_at::date, now()::date) >= $2::date
+            AND COALESCE(i.due_date, i.date, i.created_at::date, now()::date) < ($2::date + INTERVAL '1 month')
             ORDER BY i.paid ASC,
                 CASE WHEN i.paid THEN NULL ELSE i.due_date END ASC NULLS LAST,
                 CASE WHEN i.paid THEN i.date ELSE NULL END DESC NULLS LAST
@@ -36,8 +37,8 @@ export class IncomeRepository {
     async createIncome(data: CreateIncomeRequest): Promise<Income> {
         const { rows } = await pool.query(`
             INSERT INTO incomes
-            (name, amount, date, due_date, wallet_id, recurring_transaction_id, paid, workspace_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            (name, amount, date, due_date, wallet_id, recurring_transaction_id, paid, workspace_id, member_id, payment_method_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             RETURNING *
             `, [
                 data.name, 
@@ -47,7 +48,9 @@ export class IncomeRepository {
                 data.walletId || null, 
                 data.recurringTransactionId || null, 
                 data.paid ?? true,
-                data.workspaceId
+                data.workspaceId,
+                data.memberId ?? null,
+                data.paymentMethodId ?? null,
             ]
         );
         return toCamel(rows[0]);
@@ -56,12 +59,26 @@ export class IncomeRepository {
     async updateIncome(data: UpdateIncomeRequest): Promise<Income> {
         const { rows } = await pool.query(`
             UPDATE incomes
-            SET name = $1, amount = $2, date = $3, due_date = $4, wallet_id = $5, paid = $6
-            WHERE id = $7
+            SET name = $1, amount = $2, date = $3, due_date = $4, wallet_id = $5, paid = $6, member_id = $7, payment_method_id = $8
+            WHERE id = $9
             RETURNING *
-            `, [data.name, data.amount, data.date || null, data.dueDate || null, data.walletId || null, data.paid ?? false, data.id]
+            `, [data.name, data.amount, data.date || null, data.dueDate || null, data.walletId || null, data.paid ?? false, data.memberId ?? null, data.paymentMethodId ?? null, data.id]
         );
         return toCamel(rows[0]);
+    }
+
+    async hasRecurringInMonth(recurringTransactionId: number, month: string, workspaceId: number): Promise<boolean> {
+        const { rows } = await pool.query(`
+            SELECT 1 FROM incomes
+            WHERE workspace_id = $1
+            AND recurring_transaction_id = $2
+            AND due_date >= $3::date
+            AND due_date < ($3::date + INTERVAL '1 month')
+            AND deleted_at IS NULL
+            LIMIT 1
+            `, [workspaceId, recurringTransactionId, `${month}-01`]
+        );
+        return rows.length > 0;
     }
 
     async deleteIncome(id: number): Promise<Income> {
@@ -75,23 +92,19 @@ export class IncomeRepository {
         return toCamel(rows[0]);
     }
 
-    async updatePaidStatus(id: number, paid: boolean, wallet_id?: number | null, date?: string | null): Promise<Income> {
-        if (date !== undefined) {
-            const { rows } = await pool.query(`
-                UPDATE incomes
-                SET paid = $1, wallet_id = $2, date = $3
-                WHERE id = $4
-                RETURNING *
-                `, [paid, wallet_id ?? null, date || null, id]
-            );
-            return toCamel(rows[0]);
-        }
+    async updatePaidStatus(
+        id: number,
+        paid: boolean,
+        walletId: number | null,
+        date: string | null,
+        paymentMethodId: number | null,
+    ): Promise<Income> {
         const { rows } = await pool.query(`
             UPDATE incomes
-            SET paid = $1, wallet_id = $2
-            WHERE id = $3
+            SET paid = $1, wallet_id = $2, date = $3, payment_method_id = $4
+            WHERE id = $5
             RETURNING *
-            `, [paid, wallet_id ?? null, id]
+            `, [paid, walletId, date, paymentMethodId, id]
         );
         return toCamel(rows[0]);
     }

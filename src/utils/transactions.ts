@@ -11,8 +11,10 @@ export type MaterializeInput = {
     paid: boolean;
     workspaceId: number;
     walletId?: number | null;
+    paymentMethodId?: number | null;
     categoryId?: number | null;
     recurringTransactionId?: number | null;
+    memberId: number | null;
 };
 
 type ExistingTx = {
@@ -31,8 +33,9 @@ export async function materializeRecurring<T extends ExistingTx>(args: {
     existing: T[];
     listRecurring: (month: string, type: "income" | "expense", workspaceId: number) => Promise<RecurringTransaction[]>;
     create: (data: MaterializeInput) => Promise<T>;
+    hasInstance?: (recurringTransactionId: number) => Promise<boolean>;
 }): Promise<void> {
-    const { month, type, workspaceId, existing, listRecurring, create } = args;
+    const { month, type, workspaceId, existing, listRecurring, create, hasInstance } = args;
 
     const recurring = await listRecurring(month, type, workspaceId);
     const missing = recurring.filter(
@@ -40,6 +43,9 @@ export async function materializeRecurring<T extends ExistingTx>(args: {
     );
 
     for (const recurringTx of missing) {
+        if (hasInstance && await hasInstance(recurringTx.id)) {
+            continue;
+        }
         let dueDate = "";
         if (recurringTx.dueDate) {
             const targetMonthDate = parse(month, "yyyy-MM", new Date());
@@ -58,7 +64,10 @@ export async function materializeRecurring<T extends ExistingTx>(args: {
             paid: false,
             workspaceId,
             categoryId: recurringTx.categoryId ?? null,
+            walletId: recurringTx.walletId ?? null,
+            paymentMethodId: recurringTx.paymentMethodId ?? null,
             recurringTransactionId: recurringTx.id,
+            memberId: recurringTx.memberId ?? null,
         });
         existing.push(created);
     }
@@ -81,13 +90,22 @@ export function toListResponse<T>(rows: Record<string, any>[]): { items: T[]; to
         date: formatDateOnly(row.date),
         walletId: row.walletId,
         walletName: row.walletName,
+        paymentMethodId: row.paymentMethodId ?? null,
+        paymentMethodName: row.paymentMethodName ?? null,
+        paymentMethodKind: row.paymentMethodKind ?? null,
         recurringTransactionId: row.recurringTransactionId,
         dueDate: formatDateOnly(row.dueDate),
+        purchasedAt: formatDateOnly(row.purchasedAt),
+        installmentGroupId: row.installmentGroupId ?? null,
+        installmentIndex: row.installmentIndex ?? null,
+        destinationWalletId: row.destinationWalletId ?? null,
+        destinationWalletName: row.destinationWalletName ?? null,
         paid: row.paid,
         workspaceId: row.workspaceId,
         deletedAt: row.deletedAt,
         categoryId: row.categoryId,
         categoryName: row.categoryName,
+        memberId: row.memberId ?? null,
     }));
     return { items: items as T[], total, totalPaid, totalUnpaid };
 }

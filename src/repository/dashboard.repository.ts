@@ -10,46 +10,46 @@ export class DashboardRepository {
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM expenses
                 WHERE expenses.workspace_id = $2
-                AND COALESCE(expenses.date, expenses.due_date, expenses.created_at::date, now()::date) >= $1::date
-                AND COALESCE(expenses.date, expenses.due_date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) >= $1::date
+                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.deleted_at IS NULL
                 ) AS total_expenses,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM expenses
                 WHERE expenses.workspace_id = $2
-                AND COALESCE(expenses.date, expenses.due_date, expenses.created_at::date, now()::date) >= $1::date
-                AND COALESCE(expenses.date, expenses.due_date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) >= $1::date
+                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.paid = true
                 AND expenses.deleted_at IS NULL
                 ) AS paid_expenses,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM expenses
                 WHERE expenses.workspace_id = $2
-                AND COALESCE(expenses.date, expenses.due_date, expenses.created_at::date, now()::date) >= $1::date
-                AND COALESCE(expenses.date, expenses.due_date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) >= $1::date
+                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.paid = false
                 AND expenses.deleted_at IS NULL
                 ) AS unpaid_expenses,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
                 WHERE incomes.workspace_id = $2
-                AND COALESCE(incomes.date, incomes.due_date, incomes.created_at::date, now()::date) >= $1::date
-                AND COALESCE(incomes.date, incomes.due_date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
+                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.deleted_at IS NULL
                 ) AS total_income,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
                 WHERE incomes.workspace_id = $2
-                AND COALESCE(incomes.date, incomes.due_date, incomes.created_at::date, now()::date) >= $1::date
-                AND COALESCE(incomes.date, incomes.due_date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
+                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.paid = true
                 AND incomes.deleted_at IS NULL
                 ) AS paid_income,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
                 WHERE incomes.workspace_id = $2
-                AND COALESCE(incomes.date, incomes.due_date, incomes.created_at::date, now()::date) >= $1::date
-                AND COALESCE(incomes.date, incomes.due_date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
+                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.paid = false
                 AND incomes.deleted_at IS NULL
                 ) AS unpaid_income;
@@ -60,9 +60,11 @@ export class DashboardRepository {
 
     async getDueExpenses(month: string, workspaceId: number): Promise<DueTransaction[]> {
         const { rows } = await pool.query(`
-            SELECT e.*, w.name as wallet_name, 'expense' AS type
+            SELECT e.*, w.name as wallet_name, pm.name as payment_method_name, pm.kind as payment_method_kind, dw.name as destination_wallet_name, 'expense' AS type
             FROM expenses e
             LEFT JOIN wallets w ON e.wallet_id = w.id
+            LEFT JOIN payment_methods pm ON e.payment_method_id = pm.id
+            LEFT JOIN wallets dw ON e.destination_wallet_id = dw.id
             WHERE e.workspace_id = $2
             AND e.due_date >= $1::date
             AND e.due_date < ($1::date + INTERVAL '1 month')
@@ -77,9 +79,10 @@ export class DashboardRepository {
 
     async getDueIncomes(month: string, workspaceId: number): Promise<DueTransaction[]> {
         const { rows } = await pool.query(`
-            SELECT i.*, w.name as wallet_name, 'income' AS type
+            SELECT i.*, w.name as wallet_name, pm.name as payment_method_name, 'income' AS type
             FROM incomes i
             LEFT JOIN wallets w ON i.wallet_id = w.id
+            LEFT JOIN payment_methods pm ON i.payment_method_id = pm.id
             WHERE i.workspace_id = $2
             AND i.due_date >= $1::date
             AND i.due_date < ($1::date + INTERVAL '1 month')
@@ -110,8 +113,9 @@ export class DashboardRepository {
                 FROM expenses e
                 WHERE e.workspace_id = $2
                 AND e.deleted_at IS NULL
-                AND COALESCE(e.date, e.due_date, e.created_at::date, now()::date) >= $1::date
-                AND COALESCE(e.date, e.due_date, e.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND e.recurring_transaction_id IS NULL
+                AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) >= $1::date
+                AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 GROUP BY e.category_id
             ) spent ON spent.category_id = c.id
             WHERE c.workspace_id = $2
