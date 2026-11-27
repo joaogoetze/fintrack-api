@@ -215,10 +215,22 @@ export class ExpenseService {
             throw new Error("Despesa não encontrada");
         }
 
-        if (scope === "unpaid" && existing.installmentGroupId) {
-            const unpaid = await this.expenseRepository.listUnpaidByGroup(existing.installmentGroupId, workspaceId);
+        if (scope === "later" && existing.installmentGroupId && existing.installmentIndex != null) {
+            const rows = await this.expenseRepository.listFromInstallment(
+                existing.installmentGroupId,
+                existing.installmentIndex,
+                workspaceId,
+            );
             let last = existing;
-            for (const row of unpaid) {
+            for (const row of rows) {
+                const reversed = await this.transferRepository.reverseByExpense(row.id, workspaceId);
+                if (!reversed && row.paid && row.walletId) {
+                    await this.walletRepository.updateWalletValue({
+                        id: row.walletId,
+                        amount: row.amount,
+                        operation: "income",
+                    });
+                }
                 last = await this.expenseRepository.deleteExpense(row.id);
             }
             return withDateOnly(last);

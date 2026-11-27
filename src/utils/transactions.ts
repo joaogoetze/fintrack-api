@@ -98,6 +98,7 @@ export function toListResponse<T>(rows: Record<string, any>[]): { items: T[]; to
         purchasedAt: formatDateOnly(row.purchasedAt),
         installmentGroupId: row.installmentGroupId ?? null,
         installmentIndex: row.installmentIndex ?? null,
+        installmentCount: row.installmentCount ?? null,
         destinationWalletId: row.destinationWalletId ?? null,
         destinationWalletName: row.destinationWalletName ?? null,
         paid: row.paid,

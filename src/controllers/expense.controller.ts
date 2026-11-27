@@ -47,7 +47,7 @@ export class ExpenseController {
             return res.status(400).json({ errors: parsedParams.error.flatten() });
         }
         const workspaceId = req.workspaceId!;
-        const scope = req.query.scope === "unpaid" ? "unpaid" : undefined;
+        const scope = req.query.scope === "later" ? "later" : undefined;
         const deleted = await this.expensesService.deleteExpense(parsedParams.data.id, workspaceId, scope);
         return res.status(200).json(deleted);
     }

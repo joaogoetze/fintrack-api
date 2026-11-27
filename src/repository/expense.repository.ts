@@ -77,12 +77,13 @@ export class ExpenseRepository {
         return toCamelMany(rows);
     }
 
-    async listUnpaidByGroup(groupId: number, workspaceId: number): Promise<Expense[]> {
+    async listFromInstallment(groupId: number, fromIndex: number, workspaceId: number): Promise<Expense[]> {
         const { rows } = await pool.query(`
             SELECT * FROM expenses
             WHERE installment_group_id = $1 AND workspace_id = $2
-            AND paid = false AND deleted_at IS NULL
-            `, [groupId, workspaceId]
+            AND installment_index >= $3 AND deleted_at IS NULL
+            ORDER BY installment_index ASC
+            `, [groupId, fromIndex, workspaceId]
         );
         return toCamelMany(rows);
     }
