@@ -11,6 +11,7 @@ export class IncomeRepository {
             LEFT JOIN wallets w ON i.wallet_id = w.id
             LEFT JOIN payment_methods pm ON i.payment_method_id = pm.id
             WHERE i.workspace_id = $1
+            AND i.deleted_at IS NULL
             AND COALESCE(i.due_date, i.date, i.created_at::date, now()::date) >= $2::date
             AND COALESCE(i.due_date, i.date, i.created_at::date, now()::date) < ($2::date + INTERVAL '1 month')
             ORDER BY i.paid ASC,
@@ -74,7 +75,6 @@ export class IncomeRepository {
             AND recurring_transaction_id = $2
             AND due_date >= $3::date
             AND due_date < ($3::date + INTERVAL '1 month')
-            AND deleted_at IS NULL
             LIMIT 1
             `, [workspaceId, recurringTransactionId, `${month}-01`]
         );

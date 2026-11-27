@@ -13,6 +13,7 @@ export class ExpenseRepository {
             LEFT JOIN payment_methods pm ON e.payment_method_id = pm.id
             LEFT JOIN wallets dw ON e.destination_wallet_id = dw.id
             WHERE e.workspace_id = $1
+            AND e.deleted_at IS NULL
             AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) >= $2::date
             AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) < ($2::date + INTERVAL '1 month')
             ORDER BY e.paid ASC,
@@ -115,7 +116,6 @@ export class ExpenseRepository {
             AND recurring_transaction_id = $2
             AND due_date >= $3::date
             AND due_date < ($3::date + INTERVAL '1 month')
-            AND deleted_at IS NULL
             LIMIT 1
             `, [workspaceId, recurringTransactionId, `${month}-01`]
         );
