@@ -85,7 +85,7 @@ export class ExpenseRepository {
             WHERE installment_group_id = $1 AND workspace_id = $2
             AND installment_index >= $3 AND deleted_at IS NULL
             ORDER BY installment_index ASC
-            `, [groupId, fromIndex, workspaceId]
+            `, [groupId, workspaceId, fromIndex]
         );
         return toCamelMany(rows);
     }
