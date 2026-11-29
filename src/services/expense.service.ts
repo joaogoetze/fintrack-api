@@ -221,6 +221,7 @@ export class ExpenseService {
                 existing.installmentIndex,
                 workspaceId,
             );
+            console.log("rows", rows)
             let last = existing;
             for (const row of rows) {
                 const reversed = await this.transferRepository.reverseByExpense(row.id, workspaceId);

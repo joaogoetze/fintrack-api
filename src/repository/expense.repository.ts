@@ -140,6 +140,7 @@ export class ExpenseRepository {
     }
 
     async deleteExpense(id: number): Promise<Expense> {
+        console.log("deleteExpense", id)
         const { rows } = await pool.query(`
             UPDATE expenses
             SET deleted_at = now()
