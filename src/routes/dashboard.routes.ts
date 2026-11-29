@@ -22,8 +22,9 @@ const paymentMethodRepository = new PaymentMethodRepository();
 const transferRepository = new TransferRepository();
 const expenseService = new ExpenseService(expenseRepository, recurringTransactionRepository, walletRepository, paymentMethodRepository, transferRepository);
 const incomeService = new IncomeService(incomeRepository, recurringTransactionRepository, walletRepository);
-const dashboardService = new DashboardService(dashboardRepository, expenseService, incomeService);
+const dashboardService = new DashboardService(dashboardRepository, expenseService, incomeService, walletRepository);
 const dashboardController = new DashboardController(dashboardService);
 
 dashboardRoutes.get("/summary/:month", dashboardController.getSummary);
 dashboardRoutes.get("/dues/:month", dashboardController.getDueTransactions);
+dashboardRoutes.get("/:month", dashboardController.getOverview);
