@@ -79,7 +79,6 @@ export class ExpenseRepository {
     }
 
     async listFromInstallment(groupId: number, fromIndex: number, workspaceId: number): Promise<Expense[]> {
-        console.log("listFromInstallment", groupId, fromIndex, workspaceId)
         const { rows } = await pool.query(`
             SELECT * FROM expenses
             WHERE installment_group_id = $1 AND workspace_id = $2
@@ -141,7 +140,6 @@ export class ExpenseRepository {
     }
 
     async deleteExpense(id: number): Promise<Expense> {
-        console.log("deleteExpense", id)
         const { rows } = await pool.query(`
             UPDATE expenses
             SET deleted_at = now()

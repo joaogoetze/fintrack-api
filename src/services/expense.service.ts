@@ -210,7 +210,6 @@ export class ExpenseService {
 
     async deleteExpense(id: number, workspaceId: number, scope?: string): Promise<Expense> {
         const existing = await this.expenseRepository.getExpenseById(id, workspaceId);
-        console.log("existing", existing)
 
         if (!existing) {
             throw new Error("Despesa não encontrada");
@@ -222,7 +221,7 @@ export class ExpenseService {
                 existing.installmentIndex,
                 workspaceId,
             );
-            console.log("rows", rows)
+
             let last = existing;
             for (const row of rows) {
                 const reversed = await this.transferRepository.reverseByExpense(row.id, workspaceId);
