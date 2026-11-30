@@ -10,6 +10,8 @@ const categoryService = new CategoryService(categoryRepository);
 const categoryController = new CategoryController(categoryService);
 
 categoryRoutes.get("/", categoryController.getCategories);
+categoryRoutes.get("/estimates/:month", categoryController.listMonthEstimates);
 categoryRoutes.post("/", categoryController.createCategory);
+categoryRoutes.put("/:id/estimate", categoryController.setMonthEstimate);
 categoryRoutes.put("/:id", categoryController.updateCategory);
 categoryRoutes.delete("/:id", categoryController.deleteCategory);

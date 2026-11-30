@@ -95,6 +95,20 @@ export class DashboardRepository {
         return toCamelMany(rows);
     }
 
+    async materializeMonthEstimates(month: string, workspaceId: number): Promise<void> {
+        await pool.query(`
+            INSERT INTO category_month_estimates (category_id, workspace_id, month, amount)
+            SELECT c.id, c.workspace_id, $1::date, c.estimated_amount
+            FROM categories c
+            WHERE c.workspace_id = $2
+            AND c.deleted_at IS NULL
+            AND c.estimated_amount IS NOT NULL
+            AND $1::date >= date_trunc('month', now())::date
+            ON CONFLICT (category_id, month) DO NOTHING
+            `, [month + '-01', workspaceId]
+        );
+    }
+
     async getCategoryEstimates(month: string, workspaceId: number): Promise<{
         id: number;
         name: string;
@@ -105,21 +119,23 @@ export class DashboardRepository {
             SELECT
                 c.id,
                 c.name,
-                c.estimated_amount,
+                e.amount AS estimated_amount,
                 COALESCE(spent.total, 0) AS spent
-            FROM categories c
+            FROM category_month_estimates e
+            JOIN categories c ON c.id = e.category_id
             LEFT JOIN (
-                SELECT e.category_id, SUM(e.amount) AS total
-                FROM expenses e
-                WHERE e.workspace_id = $2
-                AND e.deleted_at IS NULL
-                AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) >= $1::date
-                AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
-                GROUP BY e.category_id
+                SELECT ex.category_id, SUM(ex.amount) AS total
+                FROM expenses ex
+                WHERE ex.workspace_id = $2
+                AND ex.deleted_at IS NULL
+                AND COALESCE(ex.due_date, ex.date, ex.created_at::date, now()::date) >= $1::date
+                AND COALESCE(ex.due_date, ex.date, ex.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                GROUP BY ex.category_id
             ) spent ON spent.category_id = c.id
-            WHERE c.workspace_id = $2
+            WHERE e.workspace_id = $2
+            AND e.month = $1::date
+            AND e.amount IS NOT NULL
             AND c.deleted_at IS NULL
-            AND c.estimated_amount IS NOT NULL
             ORDER BY c.name ASC
             `, [month + '-01', workspaceId]
         );

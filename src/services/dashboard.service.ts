@@ -52,6 +52,7 @@ export class DashboardService {
         const paidExpenses = Number(summary.paidExpenses || 0);
         const unpaidExpenses = Number(summary.unpaidExpenses || 0);
 
+        await this.dashboardRepository.materializeMonthEstimates(month, workspaceId);
         const estimateRows = await this.dashboardRepository.getCategoryEstimates(month, workspaceId);
         const categoryEstimates: CategoryEstimate[] = estimateRows.map((row) => {
             const estimatedAmount = Number(row.estimatedAmount);
