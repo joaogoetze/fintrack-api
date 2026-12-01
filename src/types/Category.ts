@@ -37,7 +37,20 @@ export const updateCategorySchema = categorySchema
         estimatedAmount: nullableAmount,
     });
 
+export const monthEstimateSchema = z.object({
+    month: z.string().regex(/^\d{4}-\d{2}$/, "Mês inválido, use o formato yyyy-MM"),
+    amount: nullableAmount,
+});
+
+export const monthEstimateRowSchema = z.object({
+    categoryId: z.number(),
+    month: z.string(),
+    amount: z.number().nullable(),
+});
+
 export type Category = z.infer<typeof categorySchema>;
 export type CategoriesResponse = z.infer<typeof categoriesResponseSchema>;
 export type CreateCategoryRequest = z.infer<typeof createCategorySchema>;
 export type UpdateCategoryRequest = z.infer<typeof updateCategorySchema>;
+export type MonthEstimateRequest = z.infer<typeof monthEstimateSchema>;
+export type MonthEstimateRow = z.infer<typeof monthEstimateRowSchema>;

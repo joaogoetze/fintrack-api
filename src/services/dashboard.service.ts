@@ -1,25 +1,49 @@
 import { DashboardRepository } from "../repository/dashboard.repository";
+import { WalletRepository } from "../repository/wallet.repository";
 import { ExpenseService } from "./expense.service";
 import { IncomeService } from "./income.service";
 import { Summary, DueTransaction, CategoryEstimate } from "../types/Dashboard";
+import { ExpenseItem } from "../types/Expense";
+import { Wallet } from "../types/Wallet";
 import { formatDateOnly } from "../utils/dates";
 
 export class DashboardService {
     constructor(
         private dashboardRepository: DashboardRepository,
         private expenseService: ExpenseService,
-        private incomeService: IncomeService
+        private incomeService: IncomeService,
+        private walletRepository: WalletRepository,
     ) { }
 
+    async getOverview(month: string, workspaceId: number): Promise<{
+        summary: Summary;
+        dueTransactions: DueTransaction[];
+        expenses: ExpenseItem[];
+        wallets: Wallet[];
+    }> {
+        const { expenses } = await this.expenseService.getExpenses(month, workspaceId);
+        await this.incomeService.getIncomes(month, workspaceId);
+        const [summary, dueTransactions, wallets] = await Promise.all([
+            this.composeSummary(month, workspaceId),
+            this.listDues(month, workspaceId),
+            this.walletRepository.getWallets(workspaceId),
+        ]);
+        return { summary, dueTransactions, expenses, wallets };
+    }
+
     async getSummary(month: string, workspaceId: number): Promise<Summary> {
-        let summary = await this.dashboardRepository.getSummary(month, workspaceId);
+        const summary = await this.dashboardRepository.getSummary(month, workspaceId);
 
         if (Number(summary.totalExpenses) === 0 && Number(summary.totalIncome) === 0) {
             await this.expenseService.getExpenses(month, workspaceId);
             await this.incomeService.getIncomes(month, workspaceId);
-            summary = await this.dashboardRepository.getSummary(month, workspaceId);
         }
 
+        return this.composeSummary(month, workspaceId);
+    }
+
+    private async composeSummary(month: string, workspaceId: number): Promise<Summary> {
+        const summary = await this.dashboardRepository.getSummary(month, workspaceId);
         const totalIncome = Number(summary.totalIncome);
         const paidIncome = Number(summary.paidIncome || 0);
         const unpaidIncome = Number(summary.unpaidIncome || 0);
@@ -28,6 +52,7 @@ export class DashboardService {
         const paidExpenses = Number(summary.paidExpenses || 0);
         const unpaidExpenses = Number(summary.unpaidExpenses || 0);
 
+        await this.dashboardRepository.materializeMonthEstimates(month, workspaceId);
         const estimateRows = await this.dashboardRepository.getCategoryEstimates(month, workspaceId);
         const categoryEstimates: CategoryEstimate[] = estimateRows.map((row) => {
             const estimatedAmount = Number(row.estimatedAmount);
@@ -65,6 +90,10 @@ export class DashboardService {
     async getDueTransactions(month: string, workspaceId: number): Promise<DueTransaction[]> {
         await this.expenseService.getExpenses(month, workspaceId);
         await this.incomeService.getIncomes(month, workspaceId);
+        return this.listDues(month, workspaceId);
+    }
+
+    private async listDues(month: string, workspaceId: number): Promise<DueTransaction[]> {
         const [dueExpenses, dueIncomes] = await Promise.all([
             this.dashboardRepository.getDueExpenses(month, workspaceId),
             this.dashboardRepository.getDueIncomes(month, workspaceId),

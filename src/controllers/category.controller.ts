@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { CategoryService } from "../services/category.service";
-import { createCategorySchema, updateCategorySchema } from "../types/Category";
-import { idParamSchema } from "../types/Params";
+import { createCategorySchema, updateCategorySchema, monthEstimateSchema } from "../types/Category";
+import { idParamSchema, monthParamSchema } from "../types/Params";
 
 export class CategoryController {
     constructor(private categoryService: CategoryService) {}
@@ -34,6 +34,35 @@ export class CategoryController {
         }
         const updated = await this.categoryService.updateCategory(parsed.data, workspaceId);
         return res.status(200).json(updated);
+    }
+
+    listMonthEstimates = async (req: Request, res: Response): Promise<Response> => {
+        const parsedParams = monthParamSchema.safeParse(req.params);
+        if (!parsedParams.success) {
+            return res.status(400).json({ errors: parsedParams.error.flatten() });
+        }
+        const workspaceId = req.workspaceId!;
+        const rows = await this.categoryService.listMonthEstimates(parsedParams.data.month, workspaceId);
+        return res.status(200).json(rows);
+    }
+
+    setMonthEstimate = async (req: Request, res: Response): Promise<Response> => {
+        const parsedParams = idParamSchema.safeParse(req.params);
+        if (!parsedParams.success) {
+            return res.status(400).json({ errors: parsedParams.error.flatten() });
+        }
+        const parsed = monthEstimateSchema.safeParse(req.body);
+        if (!parsed.success) {
+            return res.status(400).json({ errors: parsed.error.flatten() });
+        }
+        const workspaceId = req.workspaceId!;
+        const saved = await this.categoryService.setMonthEstimate(
+            parsedParams.data.id,
+            workspaceId,
+            parsed.data.month,
+            parsed.data.amount,
+        );
+        return res.status(200).json(saved);
     }
 
     deleteCategory = async (req: Request, res: Response): Promise<Response> => {

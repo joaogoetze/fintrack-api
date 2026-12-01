@@ -11,5 +11,10 @@ CREATE TABLE IF NOT EXISTS public.incomes
     deleted_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now(),
     workspace_id integer,
+    member_id integer,
+    payment_method_id integer,
     CONSTRAINT incomes_pkey PRIMARY KEY (id)
 );
+
+ALTER TABLE public.incomes ADD COLUMN IF NOT EXISTS member_id integer;
+ALTER TABLE public.incomes ADD COLUMN IF NOT EXISTS payment_method_id integer;

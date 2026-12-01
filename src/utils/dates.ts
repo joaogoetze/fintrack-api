@@ -24,5 +24,6 @@ export function withDateOnly<T extends Record<string, any>>(row: T): T {
         ...row,
         date: formatDateOnly(row.date),
         dueDate: formatDateOnly(row.dueDate),
+        purchasedAt: formatDateOnly(row.purchasedAt),
     };
 }

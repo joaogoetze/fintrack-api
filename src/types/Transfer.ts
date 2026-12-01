@@ -8,6 +8,7 @@ export const transferSchema = z.object({
     date: z.string().date("Data inválida"),
     description: z.string().nullable().optional(),
     workspaceId: z.coerce.number(),
+    expenseId: z.number().nullable().optional(),
     createdAt: z.coerce.date().optional(),
 });
 

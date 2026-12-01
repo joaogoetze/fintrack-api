@@ -6,13 +6,16 @@ export class ExpenseRepository {
 
     async getExpenses(month: string, workspaceId: number): Promise<ExpenseItem[]> {   
         const { rows } = await pool.query(`
-            SELECT e.*, w.name as wallet_name, c.name as category_name
+            SELECT e.*, w.name as wallet_name, c.name as category_name, pm.name as payment_method_name, pm.kind as payment_method_kind, dw.name as destination_wallet_name
             FROM expenses e
             LEFT JOIN wallets w ON e.wallet_id = w.id
             LEFT JOIN categories c ON e.category_id = c.id
+            LEFT JOIN payment_methods pm ON e.payment_method_id = pm.id
+            LEFT JOIN wallets dw ON e.destination_wallet_id = dw.id
             WHERE e.workspace_id = $1
-            AND COALESCE(e.date, e.due_date, e.created_at::date, now()::date) >= $2::date
-            AND COALESCE(e.date, e.due_date, e.created_at::date, now()::date) < ($2::date + INTERVAL '1 month')
+            AND e.deleted_at IS NULL
+            AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) >= $2::date
+            AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) < ($2::date + INTERVAL '1 month')
             ORDER BY e.paid ASC,
                 CASE WHEN e.paid THEN NULL ELSE e.due_date END ASC NULLS LAST,
                 CASE WHEN e.paid THEN e.date ELSE NULL END DESC NULLS LAST
@@ -37,8 +40,8 @@ export class ExpenseRepository {
     async createExpense(data: CreateExpenseRequest): Promise<Expense> {
         const { rows } = await pool.query(`
             INSERT INTO expenses
-            (name, amount, date, due_date, wallet_id, category_id, recurring_transaction_id, paid, workspace_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            (name, amount, date, due_date, wallet_id, category_id, recurring_transaction_id, paid, workspace_id, member_id, payment_method_id, purchased_at, installment_group_id, installment_index, installment_count)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
             RETURNING *
             `, [
                 data.name, 
@@ -49,21 +52,91 @@ export class ExpenseRepository {
                 data.categoryId || null,
                 data.recurringTransactionId || null, 
                 data.paid ?? true,
-                data.workspaceId
+                data.workspaceId,
+                data.memberId ?? null,
+                data.paymentMethodId ?? null,
+                data.purchasedAt ?? null,
+                data.installmentGroupId ?? null,
+                data.installmentIndex ?? null,
+                data.installmentCount ?? null,
             ]
         );
         return toCamel(rows[0]);
     }
 
+    async listUnpaidInvoiceCycle(paymentMethodId: number, dueDate: string, workspaceId: number): Promise<Expense[]> {
+        const { rows } = await pool.query(`
+            SELECT * FROM expenses
+            WHERE payment_method_id = $1
+            AND due_date = $2::date
+            AND workspace_id = $3
+            AND paid = false
+            AND deleted_at IS NULL
+            ORDER BY id ASC
+            `, [paymentMethodId, dueDate, workspaceId]
+        );
+        return toCamelMany(rows);
+    }
+
+    async listFromInstallment(groupId: number, fromIndex: number, workspaceId: number): Promise<Expense[]> {
+        const { rows } = await pool.query(`
+            SELECT * FROM expenses
+            WHERE installment_group_id = $1 AND workspace_id = $2
+            AND installment_index >= $3 AND deleted_at IS NULL
+            ORDER BY installment_index ASC
+            `, [groupId, workspaceId, fromIndex]
+        );
+        return toCamelMany(rows);
+    }
+
+    async setInstallmentGroup(id: number, groupId: number, index: number, count: number): Promise<void> {
+        await pool.query(`
+            UPDATE expenses
+            SET installment_group_id = $1, installment_index = $2, installment_count = $3
+            WHERE id = $4
+            `, [groupId, index, count, id]
+        );
+    }
+
     async updateExpense(data: UpdateExpenseRequest): Promise<Expense> {
         const { rows } = await pool.query(`
             UPDATE expenses
-            SET name = $1, amount = $2, date = $3, due_date = $4, wallet_id = $5, category_id = $6, paid = $7
-            WHERE id = $8
+            SET name = $1, amount = $2, date = $3, due_date = $4, wallet_id = $5, category_id = $6, paid = $7, member_id = $8, payment_method_id = $9
+            WHERE id = $10
             RETURNING *
-            `, [data.name, data.amount, data.date || null, data.dueDate || null, data.walletId || null, data.categoryId || null, data.paid ?? false, data.id]
+            `, [data.name, data.amount, data.date || null, data.dueDate || null, data.walletId || null, data.categoryId || null, data.paid ?? false, data.memberId ?? null, data.paymentMethodId ?? null, data.id]
         );
         return toCamel(rows[0]);
+    }
+
+    async hasRecurringInMonth(recurringTransactionId: number, month: string, workspaceId: number): Promise<boolean> {
+        const { rows } = await pool.query(`
+            SELECT 1 FROM expenses
+            WHERE workspace_id = $1
+            AND recurring_transaction_id = $2
+            AND due_date >= $3::date
+            AND due_date < ($3::date + INTERVAL '1 month')
+            LIMIT 1
+            `, [workspaceId, recurringTransactionId, `${month}-01`]
+        );
+        return rows.length > 0;
+    }
+
+    async inheritRecurringCategory(month: string, workspaceId: number): Promise<void> {
+        await pool.query(`
+            UPDATE expenses e
+            SET category_id = rt.category_id
+            FROM recurring_transactions rt
+            WHERE e.recurring_transaction_id = rt.id
+            AND e.workspace_id = $1
+            AND rt.workspace_id = $1
+            AND e.category_id IS NULL
+            AND rt.category_id IS NOT NULL
+            AND e.deleted_at IS NULL
+            AND e.due_date >= $2::date
+            AND e.due_date < ($2::date + INTERVAL '1 month')
+            `, [workspaceId, `${month}-01`]
+        );
     }
 
     async deleteExpense(id: number): Promise<Expense> {
@@ -77,23 +150,23 @@ export class ExpenseRepository {
         return toCamel(rows[0]);
     }
 
-    async updatePaidStatus(id: number, paid: boolean, wallet_id?: number | null, date?: string | null): Promise<Expense> {
-        if (date !== undefined) {
-            const { rows } = await pool.query(`
-                UPDATE expenses
-                SET paid = $1, wallet_id = $2, date = $3
-                WHERE id = $4
-                RETURNING *
-                `, [paid, wallet_id ?? null, date || null, id]
-            );
-            return toCamel(rows[0]);
-        }
+    async updatePaidStatus(
+        id: number,
+        paid: boolean,
+        walletId: number | null,
+        date: string | null,
+        paymentMethodId: number | null,
+        destinationWalletId: number | null = null,
+        categoryId: number | null = null,
+        setCategory = false,
+    ): Promise<Expense> {
         const { rows } = await pool.query(`
             UPDATE expenses
-            SET paid = $1, wallet_id = $2
-            WHERE id = $3
+            SET paid = $1, wallet_id = $2, date = $3, payment_method_id = $4, destination_wallet_id = $5,
+                category_id = CASE WHEN $8 THEN $7 ELSE category_id END
+            WHERE id = $6
             RETURNING *
-            `, [paid, wallet_id ?? null, id]
+            `, [paid, walletId, date, paymentMethodId, destinationWalletId, id, categoryId, setCategory]
         );
         return toCamel(rows[0]);
     }

@@ -32,7 +32,7 @@ export class WalletController {
         if (!parsed.success) {
             return res.status(400).json({ errors: parsed.error.flatten() });
         }
-        const updated = await this.walletService.updateWallet(parsed.data);
+        const updated = await this.walletService.updateWallet(parsed.data, workspaceId);
         return res.status(200).json(updated);
     }
 

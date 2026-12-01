@@ -6,15 +6,20 @@ const incomeSchema = z.object({
     amount: z.coerce.number(),
     date: z.string().date().nullable(),
     walletId: z.number().nullable(),
+    paymentMethodId: z.number().nullable().optional(),
     recurringTransactionId: z.number().nullable(),
     dueDate: z.string().date().nullable(),
     paid: z.boolean(),
     workspaceId: z.coerce.number(),
+    memberId: z.number().nullable(),
     deletedAt: z.coerce.date().nullable(),
 });
 
 const incomeItemSchema = incomeSchema
-    .extend({ walletName: z.string().nullable().optional() });
+    .extend({
+        walletName: z.string().nullable().optional(),
+        paymentMethodName: z.string().nullable().optional(),
+    });
 
 const incomesResponseSchema = z.object({
     incomes: z.array(incomeItemSchema),
@@ -33,6 +38,7 @@ export const createIncomeSchema = incomeSchema
         recurringTransactionId: true,
         dueDate: true,
         walletId: true,
+        paymentMethodId: true,
     })
     .extend({
         paid: z.boolean().optional()
@@ -46,6 +52,7 @@ export const updateIncomeSchema = incomeSchema
         date: true,
         dueDate: true,
         walletId: true,
+        paymentMethodId: true,
         recurringTransactionId: true,
         workspaceId: true,
         paid: true,
@@ -59,8 +66,10 @@ export const updateIncomePaidStatusSchema = incomeSchema
     .pick({
         id: true,
         paid: true,
-        walletId: true,
         amount: true,
+    })
+    .extend({
+        walletId: z.number().nullable().optional(),
     })
     .extend({
         date: z.string().date().nullable().optional(),

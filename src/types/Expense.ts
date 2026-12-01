@@ -11,6 +11,13 @@ const expenseSchema = z.object({
     paid: z.boolean(),
     workspaceId: z.coerce.number(),
     categoryId: z.number().nullable().optional(),
+    paymentMethodId: z.number().nullable().optional(),
+    purchasedAt: z.string().date().nullable().optional(),
+    installmentGroupId: z.number().nullable().optional(),
+    installmentIndex: z.number().nullable().optional(),
+    installmentCount: z.number().int().min(1).max(48).nullable().optional(),
+    destinationWalletId: z.number().nullable().optional(),
+    memberId: z.number().nullable(),
     deletedAt: z.coerce.date().nullable(),
 });
 
@@ -18,6 +25,10 @@ const expenseItemSchema = expenseSchema
     .extend({ 
         walletName: z.string().nullable().optional(),
         categoryName: z.string().nullable().optional(),
+        paymentMethodName: z.string().nullable().optional(),
+        paymentMethodKind: z.enum(["immediate", "invoice", "investment"]).nullable().optional(),
+        destinationWalletId: z.number().nullable().optional(),
+        destinationWalletName: z.string().nullable().optional(),
     });
 
 const expensesResponseSchema = z.object({
@@ -38,6 +49,9 @@ export const createExpenseSchema = expenseSchema
         dueDate: true,
         walletId: true,
         categoryId: true,
+        paymentMethodId: true,
+        purchasedAt: true,
+        installmentCount: true,
     })
     .extend({
         paid: z.boolean().optional()
@@ -52,6 +66,7 @@ export const updateExpenseSchema = expenseSchema
         dueDate: true,
         walletId: true,
         categoryId: true,
+        paymentMethodId: true,
         recurringTransactionId: true,
         workspaceId: true,
         paid: true,
@@ -65,11 +80,17 @@ export const updateExpensePaidStatusSchema = expenseSchema
     .pick({
         id: true,
         paid: true,
-        walletId: true,
         amount: true,
     })
     .extend({
+        paymentMethodId: z.number().nullable().optional(),
+    })
+    .extend({
         date: z.string().date().nullable().optional(),
+        settleInvoice: z.boolean().optional(),
+        sourceWalletId: z.number().optional(),
+        destinationWalletId: z.number().optional(),
+        categoryId: z.number().nullable().optional(),
     });
 
 export type Expense = z.infer<typeof expenseSchema>;

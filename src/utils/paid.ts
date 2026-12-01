@@ -25,7 +25,7 @@ export function resolvePayment(input: ResolvePaymentInput): ResolvedPayment {
     const paid = Boolean(input.date) || Boolean(input.paid);
 
     if (paid && !input.walletId) {
-        throw new AppError(400, "Carteira é obrigatória para transações pagas ou recebidas");
+        throw new AppError(400, "Método de pagamento é obrigatório para transações pagas ou recebidas");
     }
 
     return {

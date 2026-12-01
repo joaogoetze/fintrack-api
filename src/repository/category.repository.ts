@@ -1,4 +1,4 @@
-import { CreateCategoryRequest, UpdateCategoryRequest, Category } from "../types/Category";
+import { CreateCategoryRequest, UpdateCategoryRequest, Category, MonthEstimateRow } from "../types/Category";
 import { pool } from "../database";
 import { toCamel, toCamelMany } from "../utils/case";
 
@@ -54,6 +54,47 @@ export class CategoryRepository {
             ]
         );
         return normalizeCategory(toCamel(rows[0]));
+    }
+
+    async listMonthEstimates(month: string, workspaceId: number): Promise<MonthEstimateRow[]> {
+        const { rows } = await pool.query(`
+            SELECT category_id, to_char(month, 'YYYY-MM') AS month, amount
+            FROM category_month_estimates
+            WHERE workspace_id = $2 AND month = $1::date
+            ORDER BY category_id ASC
+            `, [month + '-01', workspaceId]
+        );
+        return toCamelMany(rows).map((row) => ({
+            categoryId: Number(row.categoryId),
+            month: String(row.month),
+            amount: row.amount == null ? null : Number(row.amount),
+        }));
+    }
+
+    async upsertMonthEstimate(
+        categoryId: number,
+        workspaceId: number,
+        month: string,
+        amount: number | null,
+    ): Promise<MonthEstimateRow | undefined> {
+        const { rows } = await pool.query(`
+            INSERT INTO category_month_estimates (category_id, workspace_id, month, amount)
+            SELECT c.id, c.workspace_id, $3::date, $4
+            FROM categories c
+            WHERE c.id = $1 AND c.workspace_id = $2 AND c.deleted_at IS NULL
+            ON CONFLICT (category_id, month)
+            DO UPDATE SET amount = EXCLUDED.amount
+            WHERE category_month_estimates.workspace_id = EXCLUDED.workspace_id
+            RETURNING category_id, to_char(month, 'YYYY-MM') AS month, amount
+            `, [categoryId, workspaceId, month + '-01', amount]
+        );
+        const row = rows[0] ? toCamel(rows[0]) : undefined;
+        if (!row) return undefined;
+        return {
+            categoryId: Number(row.categoryId),
+            month: String(row.month),
+            amount: row.amount == null ? null : Number(row.amount),
+        };
     }
 
     async deleteCategory(id: number, workspaceId: number): Promise<Category> {

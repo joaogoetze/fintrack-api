@@ -6,6 +6,7 @@ const walletSchema = z.object({
     balance: z.coerce.number(),
     deletedAt: z.coerce.date().nullable(),
     workspaceId: z.coerce.number(),
+    memberId: z.number().nullable(),
 });
 
 const walletsResponseSchema = z.object({
@@ -17,7 +18,8 @@ export const createWalletSchema = walletSchema
     .pick({
         name: true,
         balance: true,
-        workspaceId: true
+        workspaceId: true,
+        memberId: true,
     });
 
 export const updateWalletSchema = walletSchema
@@ -25,6 +27,7 @@ export const updateWalletSchema = walletSchema
         id: true, 
         name: true,
         balance: true,
+        memberId: true,
     });
 
 export const updateWalletValueSchema = z.object({
