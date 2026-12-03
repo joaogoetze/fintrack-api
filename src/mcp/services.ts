@@ -2,6 +2,7 @@ import { CategoryRepository } from "../repository/category.repository";
 import { DashboardRepository } from "../repository/dashboard.repository";
 import { ExpenseRepository } from "../repository/expense.repository";
 import { IncomeRepository } from "../repository/income.repository";
+import { PaymentMethodRepository } from "../repository/paymentMethod.repository";
 import { RecurringTransactionRepository } from "../repository/recurringTransaction.repository";
 import { TransferRepository } from "../repository/transfer.repository";
 import { WalletRepository } from "../repository/wallet.repository";
@@ -12,32 +13,43 @@ import { CategoryService } from "../services/category.service";
 import { DashboardService } from "../services/dashboard.service";
 import { ExpenseService } from "../services/expense.service";
 import { IncomeService } from "../services/income.service";
+import { PaymentMethodService } from "../services/paymentMethod.service";
 import { RecurringTransactionService } from "../services/recurringTransaction.service";
 import { TransferService } from "../services/transfer.service";
 import { WalletService } from "../services/wallet.service";
 
-const walletRepository = new WalletRepository();
-const recurringTransactionRepository = new RecurringTransactionRepository();
-const expenseRepository = new ExpenseRepository();
-const incomeRepository = new IncomeRepository();
+export const walletRepository = new WalletRepository();
+export const recurringTransactionRepository = new RecurringTransactionRepository();
+export const expenseRepository = new ExpenseRepository();
+export const incomeRepository = new IncomeRepository();
+const paymentMethodRepository = new PaymentMethodRepository();
+const transferRepository = new TransferRepository();
 
 export const expenseService = new ExpenseService(
     expenseRepository,
     recurringTransactionRepository,
-    walletRepository
+    walletRepository,
+    paymentMethodRepository,
+    transferRepository,
 );
 export const incomeService = new IncomeService(
     incomeRepository,
     recurringTransactionRepository,
-    walletRepository
+    walletRepository,
 );
 export const dashboardService = new DashboardService(
     new DashboardRepository(),
     expenseService,
-    incomeService
+    incomeService,
+    walletRepository,
 );
 export const walletService = new WalletService(walletRepository);
 export const categoryService = new CategoryService(new CategoryRepository());
-export const recurringService = new RecurringTransactionService(recurringTransactionRepository);
-export const transferService = new TransferService(new TransferRepository());
+export const recurringService = new RecurringTransactionService(
+    recurringTransactionRepository,
+    paymentMethodRepository,
+    walletRepository,
+);
+export const paymentMethodService = new PaymentMethodService(paymentMethodRepository, walletRepository);
+export const transferService = new TransferService(transferRepository);
 export const apiTokenService = new ApiTokenService(new ApiTokenRepository(), new AuthRepository());

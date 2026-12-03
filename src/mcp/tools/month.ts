@@ -7,7 +7,7 @@ export function registerMonthTools(server: McpServer): void {
     registerTool(
         server,
         "get_month_summary",
-        "Resumo do mês no espaço do token: receitas/despesas previstas (lançadas, pagas ou não), estimativas restantes (teto da categoria menos gasto), saldo previsto (projectedBalance) e saldo confirmado (confirmedBalance). Use para 'como está o mês' ou 'cabe no teto'. Não lista vencimentos — use get_month_dues. Não lista lançamentos — use list_expenses / list_incomes. Abrir o mês materializa recorrentes, como o dashboard.",
+        "Resumo do mês no espaço do token: receitas/despesas previstas (lançadas, pagas ou não), estimativas restantes (teto do mês menos gasto), saldo previsto (projectedBalance) e saldo confirmado (confirmedBalance). Use para 'como está o mês' ou 'cabe no teto'. Não lista vencimentos — use get_month_dues. Não lista lançamentos — use list_expenses / list_incomes. Abrir o mês materializa recorrentes, como o dashboard.",
         { month: monthField },
         async ({ month }) => {
             const { workspaceId } = getMcpContext();

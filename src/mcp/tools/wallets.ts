@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getMcpContext } from "../context";
 import { registerTool, registerToolNoArgs } from "../registerTool";
-import { walletService } from "../services";
+import { walletRepository, walletService } from "../services";
 
 export function registerWalletTools(server: McpServer): void {
     registerToolNoArgs(
@@ -25,7 +25,7 @@ export function registerWalletTools(server: McpServer): void {
         },
         async ({ name, balance }) => {
             const { workspaceId } = getMcpContext();
-            return walletService.createWallet({ name, balance, workspaceId });
+            return walletService.createWallet({ name, balance, workspaceId, memberId: null });
         }
     );
 
@@ -38,13 +38,20 @@ export function registerWalletTools(server: McpServer): void {
             name: z.string().min(1).describe("Nome"),
             balance: z.number().describe("Saldo da carteira"),
         },
-        async (args) => walletService.updateWallet(args)
+        async (args) => {
+            const { workspaceId } = getMcpContext();
+            const existing = await walletRepository.getById(args.id, workspaceId);
+            if (!existing) {
+                throw new Error("Carteira não encontrada");
+            }
+            return walletService.updateWallet({ ...args, memberId: existing.memberId }, workspaceId);
+        }
     );
 
     registerTool(
         server,
         "delete_wallet",
-        "Remove uma carteira (soft-delete). Não use para zerar saldo — isso é update_wallet ou transferência.",
+        "Remove uma carteira (soft-delete) e faz soft-delete dos métodos de pagamento dela. Não use para zerar saldo — isso é update_wallet ou transferência.",
         {
             id: z.number().int().positive().describe("ID da carteira"),
         },

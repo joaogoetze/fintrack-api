@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getMcpContext } from "../context";
 import { dateField, registerTool } from "../registerTool";
-import { recurringService } from "../services";
+import { recurringService, recurringTransactionRepository } from "../services";
 
 export function registerRecurringTools(server: McpServer): void {
     registerTool(
@@ -21,36 +21,50 @@ export function registerRecurringTools(server: McpServer): void {
     registerTool(
         server,
         "create_recurring",
-        "Cria um template recorrente. Não lança a instância deste mês; ela nasce ao listar/abrir o mês (list_expenses, list_incomes, get_month_summary, get_month_dues). Para um lançamento único use create_expense / create_income.",
+        "Cria um template recorrente. Não lança a instância deste mês; ela nasce ao listar/abrir o mês (list_expenses, list_incomes, get_month_summary, get_month_dues). A partir de é o mês, gravado no dia 1. Despesa herda paymentMethodId; receita herda walletId e não usa método. Para um lançamento único use create_expense / create_income.",
         {
             type: z.enum(["income", "expense"]).describe("income = receita, expense = despesa"),
             name: z.string().min(1).describe("Nome do template"),
             amount: z.number().describe("Valor mensal"),
-            startDate: dateField.describe("A partir de quando o template vale (yyyy-MM-dd)"),
+            startDate: dateField.describe("A partir de: dia 1 do mês (yyyy-MM-01)"),
             dueDate: dateField.optional().describe("Dia/data de vencimento de referência"),
             categoryId: z.number().int().positive().nullable().optional().describe("Categoria só faz sentido em despesa"),
+            paymentMethodId: z.number().int().positive().nullable().optional().describe("Método da despesa recorrente. A instância herda; mudar o template depois não altera instância já lançada"),
+            walletId: z.number().int().positive().nullable().optional().describe("Carteira da receita recorrente. Receita não usa método de pagamento"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
-            return recurringService.createRecurringTransaction({ ...args, workspaceId });
+            return recurringService.createRecurringTransaction({ ...args, workspaceId, memberId: null });
         }
     );
 
     registerTool(
         server,
         "update_recurring",
-        "Altera um template recorrente. Não edita instâncias já materializadas no mês — essas são despesas/receitas (update_expense / update_income).",
+        "Altera um template recorrente. Mudar o membro do template atualiza instâncias já lançadas. Método e carteira da instância já lançada não mudam. Categoria vazia na instância é preenchida ao abrir o mês; categoria já escolhida na despesa permanece.",
         {
             id: z.number().int().positive().describe("ID do template"),
             name: z.string().min(1).describe("Nome"),
             amount: z.number().describe("Valor mensal"),
-            startDate: dateField.optional().describe("Início yyyy-MM-dd"),
+            startDate: dateField.optional().describe("A partir de, dia 1 do mês (yyyy-MM-01)"),
             dueDate: dateField.nullable().optional().describe("Vencimento de referência"),
             categoryId: z.number().int().positive().nullable().optional().describe("Categoria (despesa)"),
+            paymentMethodId: z.number().int().positive().nullable().optional().describe("Método da despesa. Omitir mantém o atual"),
+            walletId: z.number().int().positive().nullable().optional().describe("Carteira da receita. Omitir mantém a atual"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
-            return recurringService.updateRecurringTransaction({ ...args, workspaceId }, workspaceId);
+            const existing = await recurringTransactionRepository.getById(args.id, workspaceId);
+            if (!existing) {
+                throw new Error("Transação recorrente não encontrada");
+            }
+            return recurringService.updateRecurringTransaction({
+                ...args,
+                workspaceId,
+                memberId: existing.memberId,
+                paymentMethodId: args.paymentMethodId !== undefined ? args.paymentMethodId : existing.paymentMethodId,
+                walletId: args.walletId !== undefined ? args.walletId : existing.walletId,
+            }, workspaceId);
         }
     );
 

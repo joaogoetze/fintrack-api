@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getMcpContext } from "../context";
 import { dateField, monthField, registerTool } from "../registerTool";
-import { expenseService } from "../services";
+import { expenseRepository, expenseService } from "../services";
 
 export function registerExpenseTools(server: McpServer): void {
     registerTool(
@@ -19,26 +19,28 @@ export function registerExpenseTools(server: McpServer): void {
     registerTool(
         server,
         "create_expense",
-        "Lança uma despesa neste mês no espaço do token. Não use para planejar teto — isso é estimativa na categoria (create_category / update_category). Não use para todo mês igual — isso é create_recurring. Se paid=true, walletId é obrigatório e o saldo da carteira cai.",
+        "Lança uma despesa neste mês no espaço do token. Não use para planejar teto — isso é estimativa (set_month_estimate ou o padrão da categoria). Não use para todo mês igual — isso é create_recurring. A carteira sai do método de pagamento, não do body. Imediato pago exige paymentMethodId e debita a carteira do método. Fatura (crédito): mande o método de fatura, purchasedAt e installmentCount, sem paid; nasce a pagar, com vencimento no ciclo. Parcelas são várias despesas do mesmo grupo. Investimento nasce a pagar e conta no mês; pagar gera transferência (set_expense_paid).",
         {
             name: z.string().min(1).describe("Nome da despesa"),
             amount: z.number().describe("Valor do lançamento"),
-            dueDate: dateField.optional().describe("Data de vencimento yyyy-MM-dd"),
-            date: dateField.nullable().optional().describe("Data de pagamento yyyy-MM-dd; se preenchida, marca como paga"),
-            paid: z.boolean().optional().describe("Pago? Se true, exige walletId"),
-            walletId: z.number().int().positive().nullable().optional().describe("Carteira; obrigatória se paga"),
+            dueDate: dateField.optional().describe("Data de vencimento yyyy-MM-dd. Na fatura o vencimento sai do ciclo"),
+            date: dateField.nullable().optional().describe("Data de pagamento yyyy-MM-dd; se preenchida, marca como paga (imediato)"),
+            paid: z.boolean().optional().describe("Pago? Só no método imediato. Se true, exige paymentMethodId. Não use em fatura nem investimento"),
+            paymentMethodId: z.number().int().positive().nullable().optional().describe("Método de pagamento. Obrigatório se paga. A carteira é a do método"),
             categoryId: z.number().int().positive().nullable().optional().describe("Categoria da despesa, não é estimativa"),
+            purchasedAt: dateField.optional().describe("Data da compra yyyy-MM-dd. Obrigatória em despesa no crédito"),
+            installmentCount: z.number().int().min(1).max(48).optional().describe("Número de parcelas no crédito. 1 é à vista na fatura"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
-            return expenseService.createExpense({ ...args, workspaceId });
+            return expenseService.createExpense({ ...args, workspaceId, memberId: null });
         }
     );
 
     registerTool(
         server,
         "update_expense",
-        "Altera uma despesa já lançada. Para só pagar/desfazer pagamento use set_expense_paid. Pago continua exigindo carteira.",
+        "Altera uma despesa já lançada. Para só pagar/desfazer pagamento use set_expense_paid. Pago no imediato continua exigindo método de pagamento; a carteira sai do método.",
         {
             id: z.number().int().positive().describe("ID da despesa"),
             name: z.string().min(1).optional().describe("Nome"),
@@ -46,48 +48,78 @@ export function registerExpenseTools(server: McpServer): void {
             dueDate: dateField.nullable().optional().describe("Vencimento yyyy-MM-dd"),
             date: dateField.nullable().optional().describe("Data de pagamento yyyy-MM-dd"),
             paid: z.boolean().optional().describe("Pago?"),
-            walletId: z.number().int().positive().nullable().optional().describe("Carteira"),
+            paymentMethodId: z.number().int().positive().nullable().optional().describe("Método de pagamento"),
             categoryId: z.number().int().positive().nullable().optional().describe("Categoria"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
-            return expenseService.updateExpense({ ...args, workspaceId }, workspaceId);
+            const existing = await expenseRepository.getExpenseById(args.id, workspaceId);
+            if (!existing) {
+                throw new Error("Despesa não encontrada");
+            }
+            return expenseService.updateExpense({ ...args, workspaceId, memberId: existing.memberId }, workspaceId);
         }
     );
 
     registerTool(
         server,
         "set_expense_paid",
-        "Marca ou desmarca uma despesa como paga. Ao pagar, walletId é obrigatório e o saldo da carteira é debitado. Ao desfazer, o valor é estornado. Não cria despesa nova — use create_expense.",
+        "Marca ou desmarca uma despesa como paga. Ao pagar, paymentMethodId é obrigatório (ou já está no lançamento) e a carteira debitada é a do método. settleInvoice paga toda a fatura: todas as não pagas do mesmo método e mesmo vencimento. Investimento exige sourceWalletId e destinationWalletId; o sistema gera a transferência e a origem não é debitada de novo como despesa. Ao desfazer, estorna a transferência ou a carteira, zera walletId e a data; o método pode permanecer.",
         {
             id: z.number().int().positive().describe("ID da despesa"),
             paid: z.boolean().describe("true = pagar, false = desfazer pagamento"),
-            walletId: z.number().int().positive().optional().describe("Carteira obrigatória ao pagar"),
+            paymentMethodId: z.number().int().positive().optional().describe("Método de pagamento ao pagar"),
             date: dateField.nullable().optional().describe("Data do pagamento yyyy-MM-dd"),
             amount: z.number().optional().describe("Valor a movimentar na carteira; padrão é o da despesa"),
+            settleInvoice: z.boolean().optional().describe("true paga todas as não pagas do mesmo método e mesmo vencimento"),
+            sourceWalletId: z.number().int().positive().optional().describe("Origem da transferência ao pagar investimento"),
+            destinationWalletId: z.number().int().positive().optional().describe("Destino da transferência ao pagar investimento"),
+            categoryId: z.number().int().positive().nullable().optional().describe("Categoria ao pagar"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
+            const existing = await expenseRepository.getExpenseById(args.id, workspaceId);
+            if (!existing) {
+                throw new Error("Despesa não encontrada");
+            }
             return expenseService.updatePaidStatus({
                 id: args.id,
                 paid: args.paid,
-                walletId: args.walletId ?? null,
+                paymentMethodId: args.paymentMethodId ?? null,
                 date: args.date,
-                amount: args.amount as number,
+                amount: args.amount ?? existing.amount,
+                settleInvoice: args.settleInvoice,
+                sourceWalletId: args.sourceWalletId,
+                destinationWalletId: args.destinationWalletId,
+                categoryId: args.categoryId,
             }, workspaceId);
         }
     );
 
     registerTool(
         server,
-        "delete_expense",
-        "Remove uma despesa (soft-delete). Se estava paga, estorna a carteira. Não apaga o template recorrente — use delete_recurring.",
+        "get_invoice_cycle",
+        "Conta e soma as despesas não pagas do mesmo método de fatura e mesmo vencimento. Use antes de set_expense_paid com settleInvoice para pagar toda a fatura.",
         {
-            id: z.number().int().positive().describe("ID da despesa"),
+            id: z.number().int().positive().describe("ID de uma despesa do ciclo"),
         },
         async ({ id }) => {
             const { workspaceId } = getMcpContext();
-            return expenseService.deleteExpense(id, workspaceId);
+            return expenseService.getInvoiceCycle(id, workspaceId);
+        }
+    );
+
+    registerTool(
+        server,
+        "delete_expense",
+        "Remove uma despesa (soft-delete). Se estava paga, estorna a carteira ou a transferência do investimento. scope later remove esta parcela e as seguintes do mesmo grupo. Não apaga o template recorrente — use delete_recurring.",
+        {
+            id: z.number().int().positive().describe("ID da despesa"),
+            scope: z.enum(["later"]).optional().describe("later remove esta parcela e as seguintes"),
+        },
+        async ({ id, scope }) => {
+            const { workspaceId } = getMcpContext();
+            return expenseService.deleteExpense(id, workspaceId, scope);
         }
     );
 }

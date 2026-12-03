@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getMcpContext } from "../context";
 import { dateField, monthField, registerTool } from "../registerTool";
-import { incomeService } from "../services";
+import { incomeRepository, incomeService } from "../services";
 
 export function registerIncomeTools(server: McpServer): void {
     registerTool(
@@ -30,7 +30,7 @@ export function registerIncomeTools(server: McpServer): void {
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
-            return incomeService.createIncome({ ...args, workspaceId });
+            return incomeService.createIncome({ ...args, workspaceId, memberId: null });
         }
     );
 
@@ -49,14 +49,18 @@ export function registerIncomeTools(server: McpServer): void {
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
-            return incomeService.updateIncome({ ...args, workspaceId }, workspaceId);
+            const existing = await incomeRepository.getIncomeById(args.id, workspaceId);
+            if (!existing) {
+                throw new Error("Receita não encontrada");
+            }
+            return incomeService.updateIncome({ ...args, workspaceId, memberId: existing.memberId }, workspaceId);
         }
     );
 
     registerTool(
         server,
         "set_income_paid",
-        "Marca ou desmarca uma receita como recebida. Ao receber, walletId é obrigatório e o saldo da carteira é creditado. Ao desfazer, estorna.",
+        "Marca ou desmarca uma receita como recebida. Ao receber, walletId é obrigatório e o saldo da carteira é creditado. Ao desfazer, estorna e zera a data; a carteira pode permanecer no lançamento.",
         {
             id: z.number().int().positive().describe("ID da receita"),
             paid: z.boolean().describe("true = receber, false = desfazer recebimento"),
@@ -66,12 +70,16 @@ export function registerIncomeTools(server: McpServer): void {
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
+            const existing = await incomeRepository.getIncomeById(args.id, workspaceId);
+            if (!existing) {
+                throw new Error("Receita não encontrada");
+            }
             return incomeService.updatePaidStatus({
                 id: args.id,
                 paid: args.paid,
                 walletId: args.walletId ?? null,
                 date: args.date,
-                amount: args.amount as number,
+                amount: args.amount ?? existing.amount,
             }, workspaceId);
         }
     );
