@@ -1,7 +1,10 @@
 import { Request } from "express";
+import { AuthRepository } from "../repository/auth.repository";
+import { AppError } from "../utils/errors";
 import { apiTokenService } from "./services";
 import { McpContext } from "./context";
-import { AppError } from "../utils/errors";
+
+const authRepository = new AuthRepository();
 
 export async function resolveMcpAuth(req: Request): Promise<McpContext> {
     const authHeader = req.headers.authorization;
@@ -20,9 +23,14 @@ export async function resolveMcpAuth(req: Request): Promise<McpContext> {
     }
 
     const row = await apiTokenService.resolveActiveToken(token);
+    const member = await authRepository.getWorkspaceMember(row.userId, row.workspaceId);
+    if (!member) {
+        throw new AppError(401, "Este token não está ligado a um membro do espaço");
+    }
     return {
         userId: row.userId,
         workspaceId: row.workspaceId,
         tokenId: row.id,
+        memberId: member.id,
     };
 }

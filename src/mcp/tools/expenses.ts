@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getMcpContext } from "../context";
+import { resolveToolMember } from "../member";
 import { dateField, monthField, registerTool } from "../registerTool";
 import { expenseRepository, expenseService } from "../services";
 
@@ -30,10 +31,12 @@ export function registerExpenseTools(server: McpServer): void {
             categoryId: z.number().int().positive().nullable().optional().describe("Categoria da despesa, não é estimativa"),
             purchasedAt: dateField.optional().describe("Data da compra yyyy-MM-dd. Obrigatória em despesa no crédito"),
             installmentCount: z.number().int().min(1).max(48).optional().describe("Número de parcelas no crédito. 1 é à vista na fatura"),
+            memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, usa o membro do token"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
-            return expenseService.createExpense({ ...args, workspaceId, memberId: null });
+            const memberId = await resolveToolMember(args.memberId);
+            return expenseService.createExpense({ ...args, workspaceId, memberId });
         }
     );
 
@@ -50,6 +53,7 @@ export function registerExpenseTools(server: McpServer): void {
             paid: z.boolean().optional().describe("Pago?"),
             paymentMethodId: z.number().int().positive().nullable().optional().describe("Método de pagamento"),
             categoryId: z.number().int().positive().nullable().optional().describe("Categoria"),
+            memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, mantém o membro atual"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
@@ -57,7 +61,10 @@ export function registerExpenseTools(server: McpServer): void {
             if (!existing) {
                 throw new Error("Despesa não encontrada");
             }
-            return expenseService.updateExpense({ ...args, workspaceId, memberId: existing.memberId }, workspaceId);
+            const memberId = args.memberId === undefined
+                ? existing.memberId
+                : await resolveToolMember(args.memberId);
+            return expenseService.updateExpense({ ...args, workspaceId, memberId }, workspaceId);
         }
     );
 

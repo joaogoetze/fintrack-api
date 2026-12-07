@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getMcpContext } from "../context";
+import { resolveToolMember } from "../member";
 import { dateField, monthField, registerTool } from "../registerTool";
 import { incomeRepository, incomeService } from "../services";
 
@@ -27,10 +28,12 @@ export function registerIncomeTools(server: McpServer): void {
             date: dateField.nullable().optional().describe("Data de recebimento yyyy-MM-dd"),
             paid: z.boolean().optional().describe("Recebida? Se true, exige walletId"),
             walletId: z.number().int().positive().nullable().optional().describe("Carteira; obrigatória se recebida"),
+            memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, usa o membro do token"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
-            return incomeService.createIncome({ ...args, workspaceId, memberId: null });
+            const memberId = await resolveToolMember(args.memberId);
+            return incomeService.createIncome({ ...args, workspaceId, memberId });
         }
     );
 
@@ -46,6 +49,7 @@ export function registerIncomeTools(server: McpServer): void {
             date: dateField.nullable().optional().describe("Data de recebimento yyyy-MM-dd"),
             paid: z.boolean().optional().describe("Recebida?"),
             walletId: z.number().int().positive().nullable().optional().describe("Carteira"),
+            memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, mantém o membro atual"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
@@ -53,7 +57,10 @@ export function registerIncomeTools(server: McpServer): void {
             if (!existing) {
                 throw new Error("Receita não encontrada");
             }
-            return incomeService.updateIncome({ ...args, workspaceId, memberId: existing.memberId }, workspaceId);
+            const memberId = args.memberId === undefined
+                ? existing.memberId
+                : await resolveToolMember(args.memberId);
+            return incomeService.updateIncome({ ...args, workspaceId, memberId }, workspaceId);
         }
     );
 

@@ -1,4 +1,5 @@
 import { CategoryRepository } from "../repository/category.repository";
+import { DeleteImpactRepository } from "../repository/deleteImpact.repository";
 import { DashboardRepository } from "../repository/dashboard.repository";
 import { ExpenseRepository } from "../repository/expense.repository";
 import { IncomeRepository } from "../repository/income.repository";
@@ -43,8 +44,9 @@ export const dashboardService = new DashboardService(
     incomeService,
     walletRepository,
 );
-export const walletService = new WalletService(walletRepository);
-export const categoryService = new CategoryService(new CategoryRepository());
+const deleteImpactRepository = new DeleteImpactRepository();
+export const walletService = new WalletService(walletRepository, deleteImpactRepository);
+export const categoryService = new CategoryService(new CategoryRepository(), deleteImpactRepository);
 export const recurringService = new RecurringTransactionService(
     recurringTransactionRepository,
     paymentMethodRepository,

@@ -6,7 +6,7 @@ export class IncomeRepository {
 
     async getIncomes(month: string, workspaceId: number): Promise<IncomeItem[]> {
         const { rows } = await pool.query(`
-            SELECT i.*, w.name as wallet_name, pm.name as payment_method_name
+            SELECT i.*, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted, pm.name as payment_method_name
             FROM incomes i
             LEFT JOIN wallets w ON i.wallet_id = w.id
             LEFT JOIN payment_methods pm ON i.payment_method_id = pm.id

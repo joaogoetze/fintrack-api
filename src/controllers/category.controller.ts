@@ -65,6 +65,15 @@ export class CategoryController {
         return res.status(200).json(saved);
     }
 
+    getDeleteImpact = async (req: Request, res: Response): Promise<Response> => {
+        const parsedParams = idParamSchema.safeParse(req.params);
+        if (!parsedParams.success) {
+            return res.status(400).json({ errors: parsedParams.error.flatten() });
+        }
+        const impact = await this.categoryService.getDeleteImpact(parsedParams.data.id, req.workspaceId!);
+        return res.status(200).json(impact);
+    }
+
     deleteCategory = async (req: Request, res: Response): Promise<Response> => {
         const parsedParams = idParamSchema.safeParse(req.params);
         if (!parsedParams.success) {

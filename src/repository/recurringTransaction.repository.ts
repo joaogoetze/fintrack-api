@@ -19,10 +19,12 @@ function mapItem(row: Record<string, any>): RecurringTransactionItem {
         workspaceId: row.workspace_id ?? row.workspaceId,
         categoryId: row.category_id ?? row.categoryId ?? null,
         categoryName: row.category_name ?? row.categoryName ?? null,
+        categoryDeleted: Boolean(row.category_deleted ?? row.categoryDeleted),
         paymentMethodId: row.payment_method_id ?? row.paymentMethodId ?? null,
         paymentMethodName: row.payment_method_name ?? row.paymentMethodName ?? null,
         walletId: row.wallet_id ?? row.walletId ?? null,
         walletName: row.wallet_name ?? row.walletName ?? null,
+        walletDeleted: Boolean(row.wallet_deleted ?? row.walletDeleted),
         memberId: row.member_id ?? row.memberId ?? null,
     };
 }
@@ -62,7 +64,8 @@ export class RecurringTransactionRepository {
 
     async getRecurringTransactions(workspaceId: number, type?: string): Promise<RecurringTransactionItem[]> {
         let query = `
-            SELECT rt.*, c.name as category_name, pm.name as payment_method_name, w.name as wallet_name
+            SELECT rt.*, c.name as category_name, (c.deleted_at IS NOT NULL) as category_deleted,
+                pm.name as payment_method_name, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted
             FROM recurring_transactions rt
             LEFT JOIN categories c ON rt.category_id = c.id
             LEFT JOIN payment_methods pm ON rt.payment_method_id = pm.id

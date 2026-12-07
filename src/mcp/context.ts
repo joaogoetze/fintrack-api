@@ -4,6 +4,7 @@ export type McpContext = {
     userId: number;
     workspaceId: number;
     tokenId: number;
+    memberId: number;
 };
 
 const mcpContext = new AsyncLocalStorage<McpContext>();

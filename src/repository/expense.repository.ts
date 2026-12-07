@@ -6,7 +6,10 @@ export class ExpenseRepository {
 
     async getExpenses(month: string, workspaceId: number): Promise<ExpenseItem[]> {   
         const { rows } = await pool.query(`
-            SELECT e.*, w.name as wallet_name, c.name as category_name, pm.name as payment_method_name, pm.kind as payment_method_kind, dw.name as destination_wallet_name
+            SELECT e.*, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted,
+                c.name as category_name, (c.deleted_at IS NOT NULL) as category_deleted,
+                pm.name as payment_method_name, pm.kind as payment_method_kind,
+                dw.name as destination_wallet_name, (dw.deleted_at IS NOT NULL) as destination_wallet_deleted
             FROM expenses e
             LEFT JOIN wallets w ON e.wallet_id = w.id
             LEFT JOIN categories c ON e.category_id = c.id

@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getMcpContext } from "../context";
+import { resolveToolMember } from "../member";
 import { dateField, registerTool } from "../registerTool";
 import { recurringService, recurringTransactionRepository } from "../services";
 
@@ -31,10 +32,12 @@ export function registerRecurringTools(server: McpServer): void {
             categoryId: z.number().int().positive().nullable().optional().describe("Categoria só faz sentido em despesa"),
             paymentMethodId: z.number().int().positive().nullable().optional().describe("Método da despesa recorrente. A instância herda; mudar o template depois não altera instância já lançada"),
             walletId: z.number().int().positive().nullable().optional().describe("Carteira da receita recorrente. Receita não usa método de pagamento"),
+            memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, usa o membro do token"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
-            return recurringService.createRecurringTransaction({ ...args, workspaceId, memberId: null });
+            const memberId = await resolveToolMember(args.memberId);
+            return recurringService.createRecurringTransaction({ ...args, workspaceId, memberId });
         }
     );
 
@@ -51,6 +54,7 @@ export function registerRecurringTools(server: McpServer): void {
             categoryId: z.number().int().positive().nullable().optional().describe("Categoria (despesa)"),
             paymentMethodId: z.number().int().positive().nullable().optional().describe("Método da despesa. Omitir mantém o atual"),
             walletId: z.number().int().positive().nullable().optional().describe("Carteira da receita. Omitir mantém a atual"),
+            memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se informado, também atualiza as instâncias já lançadas. Se omitido, mantém o membro atual"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
@@ -58,10 +62,13 @@ export function registerRecurringTools(server: McpServer): void {
             if (!existing) {
                 throw new Error("Transação recorrente não encontrada");
             }
+            const memberId = args.memberId === undefined
+                ? existing.memberId
+                : await resolveToolMember(args.memberId);
             return recurringService.updateRecurringTransaction({
                 ...args,
                 workspaceId,
-                memberId: existing.memberId,
+                memberId,
                 paymentMethodId: args.paymentMethodId !== undefined ? args.paymentMethodId : existing.paymentMethodId,
                 walletId: args.walletId !== undefined ? args.walletId : existing.walletId,
             }, workspaceId);

@@ -10,10 +10,12 @@ const recurringTransactionSchema = z.object({
     dueDate: z.string().date().nullable(),
     categoryId: z.number().nullable().optional(),
     categoryName: z.string().nullable().optional(),
+    categoryDeleted: z.boolean().optional(),
     paymentMethodId: z.number().nullable().optional(),
     paymentMethodName: z.string().nullable().optional(),
     walletId: z.number().nullable().optional(),
     walletName: z.string().nullable().optional(),
+    walletDeleted: z.boolean().optional(),
     memberId: z.number().nullable(),
     deletedAt: z.coerce.date().nullable().optional(),
 });
@@ -28,10 +30,12 @@ export const recurringTransactionItemSchema = z.object({
     dueDate: z.string().nullable(),
     categoryId: z.number().nullable().optional(),
     categoryName: z.string().nullable().optional(),
+    categoryDeleted: z.boolean().optional(),
     paymentMethodId: z.number().nullable().optional(),
     paymentMethodName: z.string().nullable().optional(),
     walletId: z.number().nullable().optional(),
     walletName: z.string().nullable().optional(),
+    walletDeleted: z.boolean().optional(),
     memberId: z.number().nullable(),
 });
 
@@ -40,11 +44,11 @@ export const getRecurringTransactionsQuerySchema = z.object({
 });
 
 export const createRecurringTransactionSchema = recurringTransactionSchema
-    .omit({ id: true, categoryName: true, paymentMethodName: true, walletName: true, deletedAt: true })
+    .omit({ id: true, categoryName: true, categoryDeleted: true, paymentMethodName: true, walletName: true, walletDeleted: true, deletedAt: true })
     .partial({ dueDate: true, categoryId: true, paymentMethodId: true, walletId: true });
 
 export const updateRecurringTransactionSchema = recurringTransactionSchema
-    .omit({ type: true, categoryName: true, paymentMethodName: true, walletName: true, deletedAt: true })
+    .omit({ type: true, categoryName: true, categoryDeleted: true, paymentMethodName: true, walletName: true, walletDeleted: true, deletedAt: true })
     .partial({ workspaceId: true, categoryId: true, paymentMethodId: true, walletId: true, dueDate: true, startDate: true });
 
 export type RecurringTransaction = z.infer<typeof recurringTransactionSchema>;

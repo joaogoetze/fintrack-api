@@ -145,6 +145,9 @@ export class IncomeService {
             if (!resolvedWalletId) {
                 throw new AppError(400, "Carteira é obrigatória ao marcar como recebido");
             }
+            if (!date) {
+                throw new AppError(400, "Data do recebimento é obrigatória");
+            }
             const updatedIncome = await this.incomeRepository.updatePaidStatus(
                 id,
                 true,

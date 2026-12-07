@@ -1,9 +1,14 @@
 import { CategoryRepository } from "../repository/category.repository";
+import { DeleteImpactRepository } from "../repository/deleteImpact.repository";
 import { CreateCategoryRequest, UpdateCategoryRequest, Category, CategoriesResponse, MonthEstimateRow } from "../types/Category";
+import { CategoryDeleteImpact } from "../types/DeleteImpact";
 import { AppError } from "../utils/errors";
 
 export class CategoryService {
-    constructor(private categoryRepository: CategoryRepository) {}
+    constructor(
+        private categoryRepository: CategoryRepository,
+        private deleteImpactRepository: DeleteImpactRepository,
+    ) {}
 
     async getCategories(workspaceId: number): Promise<CategoriesResponse> {
         const categories = await this.categoryRepository.getCategories(workspaceId);
@@ -38,6 +43,14 @@ export class CategoryService {
             throw new AppError(404, "Categoria não encontrada");
         }
         return saved;
+    }
+
+    async getDeleteImpact(id: number, workspaceId: number): Promise<CategoryDeleteImpact> {
+        const category = await this.categoryRepository.getCategoryById(id, workspaceId);
+        if (!category) {
+            throw new AppError(404, "Categoria não encontrada");
+        }
+        return this.deleteImpactRepository.getCategoryImpact(id, workspaceId);
     }
 
     async deleteCategory(id: number, workspaceId: number): Promise<Category> {

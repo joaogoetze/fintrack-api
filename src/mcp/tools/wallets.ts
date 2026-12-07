@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getMcpContext } from "../context";
+import { resolveToolMember } from "../member";
 import { registerTool, registerToolNoArgs } from "../registerTool";
 import { walletRepository, walletService } from "../services";
 
@@ -22,10 +23,16 @@ export function registerWalletTools(server: McpServer): void {
         {
             name: z.string().min(1).describe("Nome da carteira"),
             balance: z.number().describe("Saldo inicial da carteira"),
+            memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, usa o membro do token"),
         },
-        async ({ name, balance }) => {
+        async ({ name, balance, memberId }) => {
             const { workspaceId } = getMcpContext();
-            return walletService.createWallet({ name, balance, workspaceId, memberId: null });
+            return walletService.createWallet({
+                name,
+                balance,
+                workspaceId,
+                memberId: await resolveToolMember(memberId),
+            });
         }
     );
 
@@ -37,6 +44,7 @@ export function registerWalletTools(server: McpServer): void {
             id: z.number().int().positive().describe("ID da carteira"),
             name: z.string().min(1).describe("Nome"),
             balance: z.number().describe("Saldo da carteira"),
+            memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, mantém o membro atual"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
@@ -44,7 +52,10 @@ export function registerWalletTools(server: McpServer): void {
             if (!existing) {
                 throw new Error("Carteira não encontrada");
             }
-            return walletService.updateWallet({ ...args, memberId: existing.memberId }, workspaceId);
+            const memberId = args.memberId === undefined
+                ? existing.memberId
+                : await resolveToolMember(args.memberId);
+            return walletService.updateWallet({ ...args, memberId }, workspaceId);
         }
     );
 
