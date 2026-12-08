@@ -10,3 +10,7 @@ CREATE TABLE IF NOT EXISTS public.categories
 );
 
 ALTER TABLE public.categories ADD COLUMN IF NOT EXISTS estimated_amount numeric(12,2);
+
+CREATE UNIQUE INDEX IF NOT EXISTS categories_workspace_name_active_idx
+    ON public.categories (workspace_id, lower(btrim(name)))
+    WHERE deleted_at IS NULL;

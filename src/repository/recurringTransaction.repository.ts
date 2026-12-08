@@ -108,18 +108,6 @@ export class RecurringTransactionRepository {
         return rows[0] ? mapItem(rows[0]) : undefined;
     }
 
-    async assignMemberToInstances(type: "income" | "expense", recurringTransactionId: number, workspaceId: number, memberId: number): Promise<void> {
-        const table = type === "income" ? "incomes" : "expenses";
-        await pool.query(`
-            UPDATE ${table}
-            SET member_id = $1
-            WHERE recurring_transaction_id = $2
-            AND workspace_id = $3
-            AND deleted_at IS NULL
-            `, [memberId, recurringTransactionId, workspaceId]
-        );
-    }
-
     async deleteRecurringTransaction(id: number, workspaceId: number): Promise<RecurringTransactionItem | undefined> {
         const { rows } = await pool.query(`
             UPDATE recurring_transactions

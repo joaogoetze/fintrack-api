@@ -125,23 +125,6 @@ export class ExpenseRepository {
         return rows.length > 0;
     }
 
-    async inheritRecurringCategory(month: string, workspaceId: number): Promise<void> {
-        await pool.query(`
-            UPDATE expenses e
-            SET category_id = rt.category_id
-            FROM recurring_transactions rt
-            WHERE e.recurring_transaction_id = rt.id
-            AND e.workspace_id = $1
-            AND rt.workspace_id = $1
-            AND e.category_id IS NULL
-            AND rt.category_id IS NOT NULL
-            AND e.deleted_at IS NULL
-            AND e.due_date >= $2::date
-            AND e.due_date < ($2::date + INTERVAL '1 month')
-            `, [workspaceId, `${month}-01`]
-        );
-    }
-
     async deleteExpense(id: number): Promise<Expense> {
         const { rows } = await pool.query(`
             UPDATE expenses

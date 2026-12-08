@@ -25,7 +25,7 @@ export function registerRecurringTools(server: McpServer): void {
         "Cria um template recorrente. Não lança a instância deste mês; ela nasce ao listar/abrir o mês (list_expenses, list_incomes, get_month_summary, get_month_dues). A partir de é o mês, gravado no dia 1. Despesa herda paymentMethodId; receita herda walletId e não usa método. Para um lançamento único use create_expense / create_income.",
         {
             type: z.enum(["income", "expense"]).describe("income = receita, expense = despesa"),
-            name: z.string().min(1).describe("Nome do template"),
+            name: z.string().trim().min(1).max(80).describe("Nome do template. No máximo 80 caracteres"),
             amount: z.number().describe("Valor mensal"),
             startDate: dateField.describe("A partir de: dia 1 do mês (yyyy-MM-01)"),
             dueDate: dateField.optional().describe("Dia/data de vencimento de referência"),
@@ -44,17 +44,17 @@ export function registerRecurringTools(server: McpServer): void {
     registerTool(
         server,
         "update_recurring",
-        "Altera um template recorrente. Mudar o membro do template atualiza instâncias já lançadas. Método e carteira da instância já lançada não mudam. Categoria vazia na instância é preenchida ao abrir o mês; categoria já escolhida na despesa permanece.",
+        "Altera só o template recorrente. Lançamento já gerado não muda: valor, nome, vencimento, categoria, método, carteira e membro permanecem. Mês ainda sem instância nasce com o template novo ao ser aberto.",
         {
             id: z.number().int().positive().describe("ID do template"),
-            name: z.string().min(1).describe("Nome"),
+            name: z.string().trim().min(1).max(80).describe("Nome. No máximo 80 caracteres"),
             amount: z.number().describe("Valor mensal"),
             startDate: dateField.optional().describe("A partir de, dia 1 do mês (yyyy-MM-01)"),
             dueDate: dateField.nullable().optional().describe("Vencimento de referência"),
             categoryId: z.number().int().positive().nullable().optional().describe("Categoria (despesa)"),
             paymentMethodId: z.number().int().positive().nullable().optional().describe("Método da despesa. Omitir mantém o atual"),
             walletId: z.number().int().positive().nullable().optional().describe("Carteira da receita. Omitir mantém a atual"),
-            memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se informado, também atualiza as instâncias já lançadas. Se omitido, mantém o membro atual"),
+            memberId: z.number().int().positive().optional().describe("Filiação no espaço, só no template. Se omitido, mantém o membro atual. Instância já lançada não muda"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();

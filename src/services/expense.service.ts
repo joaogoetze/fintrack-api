@@ -32,7 +32,6 @@ export class ExpenseService {
     }
 
     async getExpenses(month: string, workspaceId: number): Promise<ExpensesResponse> {
-        await this.expenseRepository.inheritRecurringCategory(month, workspaceId);
         const expenses = await this.expenseRepository.getExpenses(month, workspaceId);
         
         await materializeRecurring({

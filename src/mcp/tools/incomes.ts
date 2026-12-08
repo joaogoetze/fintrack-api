@@ -22,7 +22,7 @@ export function registerIncomeTools(server: McpServer): void {
         "create_income",
         "Lança uma receita neste mês. Não use para todo mês igual — isso é create_recurring com type income. Se paid=true (recebida), walletId é obrigatório e o saldo da carteira sobe. Receita não tem categoryId.",
         {
-            name: z.string().min(1).describe("Nome da receita"),
+            name: z.string().trim().min(1).max(80).describe("Nome da receita. No máximo 80 caracteres"),
             amount: z.number().describe("Valor do lançamento"),
             dueDate: dateField.optional().describe("Data de vencimento yyyy-MM-dd"),
             date: dateField.nullable().optional().describe("Data de recebimento yyyy-MM-dd"),
@@ -43,7 +43,7 @@ export function registerIncomeTools(server: McpServer): void {
         "Altera uma receita já lançada. Para só receber/desfazer use set_income_paid.",
         {
             id: z.number().int().positive().describe("ID da receita"),
-            name: z.string().min(1).optional().describe("Nome"),
+            name: z.string().trim().min(1).max(80).optional().describe("Nome. No máximo 80 caracteres"),
             amount: z.number().optional().describe("Valor do lançamento"),
             dueDate: dateField.nullable().optional().describe("Vencimento yyyy-MM-dd"),
             date: dateField.nullable().optional().describe("Data de recebimento yyyy-MM-dd"),

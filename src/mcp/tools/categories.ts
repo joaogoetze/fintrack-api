@@ -26,7 +26,7 @@ export function registerCategoryTools(server: McpServer): void {
         "create_category",
         "Cria uma categoria. estimatedAmount é o padrão (Estimativa mensal), não o teto de um mês já aberto e não uma despesa. O padrão entra na primeira abertura de mês corrente ou futuro que ainda não tem linha. Nunca use create_expense para planejar teto.",
         {
-            name: z.string().min(1).describe("Nome da categoria, ex. Alimentação"),
+            name: z.string().trim().min(1).max(80).describe("Nome da categoria, ex. Alimentação. No máximo 80 caracteres"),
             estimatedAmount: estimatedAmountField,
         },
         async ({ name, estimatedAmount }) => {
@@ -41,7 +41,7 @@ export function registerCategoryTools(server: McpServer): void {
         "Altera nome e/ou o padrão da categoria (Estimativa mensal). Mudar o padrão não altera mês já gravado e não cria lançamento. O teto de um mês é set_month_estimate. Para lançar gasto use create_expense com categoryId.",
         {
             id: z.number().int().positive().describe("ID da categoria"),
-            name: z.string().min(1).describe("Nome"),
+            name: z.string().trim().min(1).max(80).describe("Nome. No máximo 80 caracteres"),
             estimatedAmount: estimatedAmountField,
         },
         async (args) => {

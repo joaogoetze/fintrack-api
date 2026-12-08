@@ -22,7 +22,7 @@ export function registerExpenseTools(server: McpServer): void {
         "create_expense",
         "Lança uma despesa neste mês no espaço do token. Não use para planejar teto — isso é estimativa (set_month_estimate ou o padrão da categoria). Não use para todo mês igual — isso é create_recurring. A carteira sai do método de pagamento, não do body. Imediato pago exige paymentMethodId e debita a carteira do método. Fatura (crédito): mande o método de fatura, purchasedAt e installmentCount, sem paid; nasce a pagar, com vencimento no ciclo. Parcelas são várias despesas do mesmo grupo. Investimento nasce a pagar e conta no mês; pagar gera transferência (set_expense_paid).",
         {
-            name: z.string().min(1).describe("Nome da despesa"),
+            name: z.string().trim().min(1).max(80).describe("Nome da despesa. No máximo 80 caracteres"),
             amount: z.number().describe("Valor do lançamento"),
             dueDate: dateField.optional().describe("Data de vencimento yyyy-MM-dd. Na fatura o vencimento sai do ciclo"),
             date: dateField.nullable().optional().describe("Data de pagamento yyyy-MM-dd; se preenchida, marca como paga (imediato)"),
@@ -46,7 +46,7 @@ export function registerExpenseTools(server: McpServer): void {
         "Altera uma despesa já lançada. Para só pagar/desfazer pagamento use set_expense_paid. Pago no imediato continua exigindo método de pagamento; a carteira sai do método.",
         {
             id: z.number().int().positive().describe("ID da despesa"),
-            name: z.string().min(1).optional().describe("Nome"),
+            name: z.string().trim().min(1).max(80).optional().describe("Nome. No máximo 80 caracteres"),
             amount: z.number().optional().describe("Valor do lançamento"),
             dueDate: dateField.nullable().optional().describe("Vencimento yyyy-MM-dd"),
             date: dateField.nullable().optional().describe("Data de pagamento yyyy-MM-dd"),

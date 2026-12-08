@@ -3,7 +3,7 @@ import { registerAllTools } from "./tools";
 
 const INSTRUCTIONS = `Fintrack: finanças pessoais e compartilhadas. O espaço já está no token de API; não peça workspaceId.
 
-Formatos: mês yyyy-MM; data só-dia yyyy-MM-dd. amount é valor de lançamento; balance é estoque da carteira; no dashboard confirmedBalance (recebido − pago) e projectedBalance (receitas − despesas lançadas − estimativas restantes). Nas recorrentes, netAmount é o líquido dos templates.
+Formatos: mês yyyy-MM; data só-dia yyyy-MM-dd. amount é valor de lançamento; balance é estoque da carteira; no dashboard confirmedBalance (recebido − pago) e projectedBalance (recorrentes de receita materializadas − recorrentes de despesa materializadas − soma dos tetos). Receita avulsa não entra em projectedBalance. Nas recorrentes, netAmount é o líquido dos templates.
 
 Vocabulário:
 - Categoria classifica despesa. Estimativa mensal (estimatedAmount na categoria) é o padrão. Estimativa deste mês é o teto do mês (set_month_estimate). O padrão vale só para meses que ainda não têm linha. Vazio no teto do mês grava sem teto e a abertura não recria a linha. Não é despesa e não mexe em carteira. No resumo, estimatedAmount/cap é o teto do mês. Restante = max(0, teto − gasto), pago ou não, com instância de recorrente classificada.

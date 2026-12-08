@@ -25,6 +25,18 @@ export class CategoryRepository {
         return rows[0] ? normalizeCategory(toCamel(rows[0])) : undefined;
     }
 
+    async findActiveByName(name: string, workspaceId: number): Promise<Category | undefined> {
+        const { rows } = await pool.query(`
+            SELECT *
+            FROM categories
+            WHERE workspace_id = $1
+            AND deleted_at IS NULL
+            AND lower(btrim(name)) = lower(btrim($2))
+            `, [workspaceId, name]
+        );
+        return rows[0] ? normalizeCategory(toCamel(rows[0])) : undefined;
+    }
+
     async createCategory(data: CreateCategoryRequest): Promise<Category> {
         const { rows } = await pool.query(`
             INSERT INTO categories

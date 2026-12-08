@@ -90,9 +90,6 @@ export class RecurringTransactionService {
         if (!updated) {
             throw new AppError(404, "Transação recorrente não encontrada");
         }
-        if (typeof memberId === "number") {
-            await this.recurringTransactionRepository.assignMemberToInstances(existing.type, data.id, workspaceId, memberId);
-        }
         return updated;
     }
 

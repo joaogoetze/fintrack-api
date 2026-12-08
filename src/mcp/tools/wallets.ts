@@ -21,7 +21,7 @@ export function registerWalletTools(server: McpServer): void {
         "create_wallet",
         "Cria uma carteira. balance é o estoque inicial. Para mover dinheiro entre carteiras use create_transfer, não duas despesas.",
         {
-            name: z.string().min(1).describe("Nome da carteira"),
+            name: z.string().trim().min(1).max(80).describe("Nome da carteira. No máximo 80 caracteres"),
             balance: z.number().describe("Saldo inicial da carteira"),
             memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, usa o membro do token"),
         },
@@ -42,7 +42,7 @@ export function registerWalletTools(server: McpServer): void {
         "Altera nome e/ou saldo de uma carteira. Ajuste direto de estoque; para pagar lançamento use set_expense_paid / set_income_paid; para mover entre carteiras use create_transfer.",
         {
             id: z.number().int().positive().describe("ID da carteira"),
-            name: z.string().min(1).describe("Nome"),
+            name: z.string().trim().min(1).max(80).describe("Nome. No máximo 80 caracteres"),
             balance: z.number().describe("Saldo da carteira"),
             memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, mantém o membro atual"),
         },

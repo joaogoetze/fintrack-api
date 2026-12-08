@@ -14,13 +14,16 @@ const walletsResponseSchema = z.object({
     total: z.number()
 });
 
+const nameLimit = z.string().trim().min(1, "Nome é obrigatório").max(80, "Nome deve ter no máximo 80 caracteres");
+
 export const createWalletSchema = walletSchema
     .pick({
         name: true,
         balance: true,
         workspaceId: true,
         memberId: true,
-    });
+    })
+    .extend({ name: nameLimit });
 
 export const updateWalletSchema = walletSchema
     .pick({
@@ -28,7 +31,8 @@ export const updateWalletSchema = walletSchema
         name: true,
         balance: true,
         memberId: true,
-    });
+    })
+    .extend({ name: nameLimit });
 
 export const updateWalletValueSchema = z.object({
     id: z.number(),

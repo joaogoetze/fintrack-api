@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const nameLimit = z.string().trim().min(1, "Nome é obrigatório").max(80, "Nome deve ter no máximo 80 caracteres");
+
 const incomeSchema = z.object({
     id: z.number(),
     name: z.string(),
@@ -41,6 +43,7 @@ export const createIncomeSchema = incomeSchema
         paymentMethodId: true,
     })
     .extend({
+        name: nameLimit,
         paid: z.boolean().optional()
     });
 
@@ -59,6 +62,7 @@ export const updateIncomeSchema = incomeSchema
     })
     .extend({
         id: z.number(),
+        name: nameLimit.optional(),
     });
 
 

@@ -31,6 +31,14 @@ export class DashboardRepository {
                 AND expenses.deleted_at IS NULL
                 ) AS unpaid_expenses,
                 (SELECT COALESCE(SUM(amount), 0)
+                FROM expenses
+                WHERE expenses.workspace_id = $2
+                AND expenses.recurring_transaction_id IS NOT NULL
+                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) >= $1::date
+                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND expenses.deleted_at IS NULL
+                ) AS materialized_recurring_expenses,
+                (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
                 WHERE incomes.workspace_id = $2
                 AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
@@ -52,7 +60,15 @@ export class DashboardRepository {
                 AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.paid = false
                 AND incomes.deleted_at IS NULL
-                ) AS unpaid_income;
+                ) AS unpaid_income,
+                (SELECT COALESCE(SUM(amount), 0)
+                FROM incomes
+                WHERE incomes.workspace_id = $2
+                AND incomes.recurring_transaction_id IS NOT NULL
+                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
+                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND incomes.deleted_at IS NULL
+                ) AS materialized_recurring_income;
             `, [month + '-01', workspaceId]
         );
         return toCamel(rows[0]);

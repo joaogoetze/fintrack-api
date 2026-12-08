@@ -16,11 +16,22 @@ export class CategoryService {
     }
 
     async createCategory(data: CreateCategoryRequest): Promise<Category> {
-        return await this.categoryRepository.createCategory(data);
+        const name = data.name.trim();
+        await this.assertUniqueName(name, data.workspaceId);
+        return await this.categoryRepository.createCategory({ ...data, name });
     }
 
     async updateCategory(data: UpdateCategoryRequest, workspaceId: number): Promise<Category> {
-        return await this.categoryRepository.updateCategory(data, workspaceId);
+        const name = data.name.trim();
+        await this.assertUniqueName(name, workspaceId, data.id);
+        return await this.categoryRepository.updateCategory({ ...data, name }, workspaceId);
+    }
+
+    private async assertUniqueName(name: string, workspaceId: number, ignoreId?: number): Promise<void> {
+        const existing = await this.categoryRepository.findActiveByName(name, workspaceId);
+        if (existing && existing.id !== ignoreId) {
+            throw new AppError(409, "Já existe uma categoria com esse nome");
+        }
     }
 
     async listMonthEstimates(month: string, workspaceId: number): Promise<MonthEstimateRow[]> {

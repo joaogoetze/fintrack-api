@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const nameLimit = z.string().trim().min(1, "Nome é obrigatório").max(80, "Nome deve ter no máximo 80 caracteres");
+
 const paymentMethodSchema = z.object({
     id: z.number(),
     name: z.string().min(1, "Nome é obrigatório"),
@@ -29,6 +31,7 @@ export const createPaymentMethodSchema = paymentMethodSchema
         dueDay: true,
     })
     .partial({ kind: true, closingDay: true, dueDay: true })
+    .extend({ name: nameLimit })
     .superRefine((value, ctx) => {
         if (value.kind === "invoice" && (value.closingDay == null || value.dueDay == null)) {
             ctx.addIssue({ code: "custom", message: "Informe o dia de fechamento e o dia de vencimento", path: ["closingDay"] });
@@ -43,7 +46,8 @@ export const updatePaymentMethodSchema = paymentMethodSchema
         closingDay: true,
         dueDay: true,
     })
-    .partial({ kind: true, closingDay: true, dueDay: true });
+    .partial({ kind: true, closingDay: true, dueDay: true })
+    .extend({ name: nameLimit });
 
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
 export type PaymentMethodsResponse = z.infer<typeof paymentMethodsResponseSchema>;

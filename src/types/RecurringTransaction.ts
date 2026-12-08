@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const nameLimit = z.string().trim().min(1, "Nome é obrigatório").max(80, "Nome deve ter no máximo 80 caracteres");
+
 const recurringTransactionSchema = z.object({
     id: z.number(),
     workspaceId: z.coerce.number(),
@@ -45,11 +47,13 @@ export const getRecurringTransactionsQuerySchema = z.object({
 
 export const createRecurringTransactionSchema = recurringTransactionSchema
     .omit({ id: true, categoryName: true, categoryDeleted: true, paymentMethodName: true, walletName: true, walletDeleted: true, deletedAt: true })
-    .partial({ dueDate: true, categoryId: true, paymentMethodId: true, walletId: true });
+    .partial({ dueDate: true, categoryId: true, paymentMethodId: true, walletId: true })
+    .extend({ name: nameLimit });
 
 export const updateRecurringTransactionSchema = recurringTransactionSchema
     .omit({ type: true, categoryName: true, categoryDeleted: true, paymentMethodName: true, walletName: true, walletDeleted: true, deletedAt: true })
-    .partial({ workspaceId: true, categoryId: true, paymentMethodId: true, walletId: true, dueDate: true, startDate: true });
+    .partial({ workspaceId: true, categoryId: true, paymentMethodId: true, walletId: true, dueDate: true, startDate: true })
+    .extend({ name: nameLimit });
 
 export type RecurringTransaction = z.infer<typeof recurringTransactionSchema>;
 export type RecurringTransactionItem = z.infer<typeof recurringTransactionItemSchema>;

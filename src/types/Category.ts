@@ -5,6 +5,8 @@ const nullableAmount = z.preprocess(
     z.coerce.number().nullable().optional()
 );
 
+const nameLimit = z.string().trim().min(1, "Nome é obrigatório").max(80, "Nome deve ter no máximo 80 caracteres");
+
 const categorySchema = z.object({
     id: z.number(),
     name: z.string().min(1, "Nome é obrigatório"),
@@ -25,6 +27,7 @@ export const createCategorySchema = categorySchema
         workspaceId: true
     })
     .extend({
+        name: nameLimit,
         estimatedAmount: nullableAmount,
     });
 
@@ -34,6 +37,7 @@ export const updateCategorySchema = categorySchema
         name: true,
     })
     .extend({
+        name: nameLimit,
         estimatedAmount: nullableAmount,
     });
 

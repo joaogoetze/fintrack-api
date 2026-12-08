@@ -20,7 +20,7 @@ export function registerPaymentMethodTools(server: McpServer): void {
         "create_payment_method",
         "Cria um método de pagamento. Nome único no espaço. A carteira não muda depois. Fatura exige closingDay e dueDay (fecha e vence todo dia). Não é criado junto com a carteira.",
         {
-            name: z.string().min(1).describe("Nome único no espaço"),
+            name: z.string().trim().min(1).max(80).describe("Nome único no espaço. No máximo 80 caracteres"),
             walletId: z.number().int().positive().describe("Carteira ligada ao método"),
             kind: z.enum(["immediate", "invoice", "investment"]).optional().describe("immediate, invoice (fatura) ou investment. Padrão: immediate"),
             closingDay: z.number().int().min(1).max(31).optional().describe("Dia de fechamento da fatura"),
@@ -38,7 +38,7 @@ export function registerPaymentMethodTools(server: McpServer): void {
         "Renomeia um método de pagamento. Não troca a carteira, o tipo nem os dias de fechamento e vencimento.",
         {
             id: z.number().int().positive().describe("ID do método"),
-            name: z.string().min(1).describe("Novo nome, único no espaço"),
+            name: z.string().trim().min(1).max(80).describe("Novo nome, único no espaço. No máximo 80 caracteres"),
         },
         async ({ id, name }) => {
             const { workspaceId } = getMcpContext();
