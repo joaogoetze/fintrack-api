@@ -77,11 +77,13 @@ export class DashboardRepository {
     async getDueExpenses(month: string, workspaceId: number): Promise<DueTransaction[]> {
         const { rows } = await pool.query(`
             SELECT e.*, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted,
+                c.name as category_name, (c.deleted_at IS NOT NULL) as category_deleted,
                 pm.name as payment_method_name, pm.kind as payment_method_kind,
                 dw.name as destination_wallet_name, (dw.deleted_at IS NOT NULL) as destination_wallet_deleted,
                 'expense' AS type
             FROM expenses e
             LEFT JOIN wallets w ON e.wallet_id = w.id
+            LEFT JOIN categories c ON e.category_id = c.id
             LEFT JOIN payment_methods pm ON e.payment_method_id = pm.id
             LEFT JOIN wallets dw ON e.destination_wallet_id = dw.id
             WHERE e.workspace_id = $2
