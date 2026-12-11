@@ -50,6 +50,15 @@ export class IncomeController {
         return res.status(200).json(deleted);
     }
 
+    restoreIncome = async (req: Request, res: Response): Promise<Response> => {
+        const parsedParams = idParamSchema.safeParse(req.params);
+        if (!parsedParams.success) {
+            return res.status(400).json({ errors: parsedParams.error.flatten() });
+        }
+        const restored = await this.incomeService.restoreIncome(parsedParams.data.id, req.workspaceId!);
+        return res.status(200).json(restored);
+    }
+
     updateIncome = async (req: Request, res: Response): Promise<Response> => {
         const parsedParams = idParamSchema.safeParse(req.params);
         if (!parsedParams.success) {

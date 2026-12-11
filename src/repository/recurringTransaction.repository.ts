@@ -118,4 +118,15 @@ export class RecurringTransactionRepository {
         );
         return rows[0] ? mapItem(rows[0]) : undefined;
     }
+
+    async restoreRecurringTransaction(id: number, workspaceId: number): Promise<RecurringTransactionItem | undefined> {
+        const { rows } = await pool.query(`
+            UPDATE recurring_transactions
+            SET deleted_at = NULL
+            WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NOT NULL
+            RETURNING *
+            `, [id, workspaceId]
+        );
+        return rows[0] ? mapItem(rows[0]) : undefined;
+    }
 }

@@ -60,26 +60,56 @@ export class WalletRepository {
         return toCamel(rows[0]);
     }
 
-    async deleteWallet(id: number): Promise<Wallet> {
+    async deleteWallet(id: number): Promise<Wallet | undefined> {
         const client = await pool.connect();
         const paymentMethods = new PaymentMethodRepository();
+        const deletedAt = new Date().toISOString();
         try {
             await client.query("BEGIN");
-            await paymentMethods.softDeleteByWallet(id, client);
+            await paymentMethods.softDeleteByWallet(id, client, deletedAt);
             const { rows } = await client.query(`
                 UPDATE wallets
-                SET deleted_at = now()
-                WHERE id = $1
+                SET deleted_at = $2
+                WHERE id = $1 AND deleted_at IS NULL
                 RETURNING *
-                `, [id]
+                `, [id, deletedAt]
             );
             await client.query("COMMIT");
-            return toCamel(rows[0]);
+            return rows[0] ? toCamel(rows[0]) : undefined;
         } catch (err) {
             await client.query("ROLLBACK");
             throw err;
         } finally {
             client.release();
         }
+    }
+
+    async restoreWallet(id: number, workspaceId: number): Promise<Wallet | undefined> {
+        const { rows } = await pool.query(`
+            WITH target AS (
+                SELECT id, deleted_at
+                FROM wallets
+                WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NOT NULL
+            ),
+            restored_methods AS (
+                UPDATE payment_methods pm
+                SET deleted_at = NULL
+                FROM target
+                WHERE pm.wallet_id = target.id
+                AND pm.deleted_at = target.deleted_at
+                RETURNING pm.id
+            ),
+            restored_wallet AS (
+                UPDATE wallets w
+                SET deleted_at = NULL
+                FROM target
+                WHERE w.id = target.id
+                RETURNING w.*
+            )
+            SELECT * FROM restored_wallet
+            WHERE (SELECT count(*) FROM restored_methods) >= 0
+            `, [id, workspaceId]
+        );
+        return rows[0] ? toCamel(rows[0]) : undefined;
     }
 }

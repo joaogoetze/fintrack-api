@@ -15,3 +15,4 @@ walletRoutes.post("/", walletController.createWallet);
 walletRoutes.get("/:id/impact", walletController.getDeleteImpact);
 walletRoutes.put("/:id", walletController.updateWallet);
 walletRoutes.delete("/:id", walletController.deleteWallet);
+walletRoutes.post("/:id/restore", walletController.restoreWallet);

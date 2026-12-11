@@ -90,12 +90,35 @@ export class PaymentMethodRepository {
         return existing;
     }
 
-    async softDeleteByWallet(walletId: number, client: PoolClient): Promise<void> {
+    async getDeletedById(id: number, workspaceId: number): Promise<PaymentMethod | undefined> {
+        const { rows } = await pool.query(`
+            SELECT pm.*, w.name AS wallet_name, w.member_id AS wallet_member_id
+            FROM payment_methods pm
+            JOIN wallets w ON w.id = pm.wallet_id
+            WHERE pm.id = $1 AND pm.workspace_id = $2 AND pm.deleted_at IS NOT NULL
+            `, [id, workspaceId]
+        );
+        return rows[0] ? normalize(toCamel(rows[0])) : undefined;
+    }
+
+    async restorePaymentMethod(id: number, workspaceId: number): Promise<PaymentMethod | undefined> {
+        const { rows } = await pool.query(`
+            UPDATE payment_methods
+            SET deleted_at = NULL
+            WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NOT NULL
+            RETURNING id
+            `, [id, workspaceId]
+        );
+        if (!rows[0]) return undefined;
+        return this.getById(id, workspaceId);
+    }
+
+    async softDeleteByWallet(walletId: number, client: PoolClient, deletedAt: string): Promise<void> {
         await client.query(`
             UPDATE payment_methods
-            SET deleted_at = now()
+            SET deleted_at = $2
             WHERE wallet_id = $1 AND deleted_at IS NULL
-            `, [walletId]
+            `, [walletId, deletedAt]
         );
     }
 }

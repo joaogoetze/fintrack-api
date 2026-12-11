@@ -186,14 +186,43 @@ export class IncomeService {
             throw new Error("Receita não encontrada");
         }
 
+        if (existing.deletedAt) {
+            throw new AppError(404, "Receita não encontrada");
+        }
+
         if (existing.paid && existing.walletId) {
             await this.walletRepository.updateWalletValue({
                 id: existing.walletId, 
-                amount: existing.amount, 
+                amount: Number(existing.amount), 
                 operation: "expense"
             });
         }
 
-        return withDateOnly(await this.incomeRepository.deleteIncome(id));
+        const deleted = await this.incomeRepository.deleteIncome(id);
+        if (!deleted) {
+            throw new AppError(404, "Receita não encontrada");
+        }
+        return withDateOnly(deleted);
+    }
+
+    async restoreIncome(id: number, workspaceId: number): Promise<Income> {
+        const existing = await this.incomeRepository.getIncomeById(id, workspaceId);
+        if (!existing?.deletedAt) {
+            throw new AppError(404, "Receita não encontrada");
+        }
+
+        if (existing.paid && existing.walletId) {
+            await this.walletRepository.updateWalletValue({
+                id: existing.walletId,
+                amount: Number(existing.amount),
+                operation: "income",
+            });
+        }
+
+        const restored = await this.incomeRepository.restoreIncome(id);
+        if (!restored) {
+            throw new AppError(404, "Receita não encontrada");
+        }
+        return withDateOnly(restored);
     }
 }

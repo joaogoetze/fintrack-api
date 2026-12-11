@@ -81,7 +81,7 @@ export class IncomeRepository {
         return rows.length > 0;
     }
 
-    async deleteIncome(id: number): Promise<Income> {
+    async deleteIncome(id: number): Promise<Income | undefined> {
         const { rows } = await pool.query(`
             UPDATE incomes
             SET deleted_at = now()
@@ -89,7 +89,18 @@ export class IncomeRepository {
             RETURNING *
             `, [id]
         );
-        return toCamel(rows[0]);
+        return rows[0] ? toCamel(rows[0]) : undefined;
+    }
+
+    async restoreIncome(id: number): Promise<Income | undefined> {
+        const { rows } = await pool.query(`
+            UPDATE incomes
+            SET deleted_at = NULL
+            WHERE id = $1 AND deleted_at IS NOT NULL
+            RETURNING *
+            `, [id]
+        );
+        return rows[0] ? toCamel(rows[0]) : undefined;
     }
 
     async updatePaidStatus(

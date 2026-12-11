@@ -100,4 +100,12 @@ export class RecurringTransactionService {
         }
         return deleted;
     }
+
+    async restoreRecurringTransaction(id: number, workspaceId: number): Promise<RecurringTransactionItem> {
+        const restored = await this.recurringTransactionRepository.restoreRecurringTransaction(id, workspaceId);
+        if (!restored) {
+            throw new AppError(404, "Transação recorrente não encontrada");
+        }
+        return restored;
+    }
 }

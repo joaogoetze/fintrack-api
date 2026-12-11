@@ -53,4 +53,13 @@ export class WalletController {
         const deleted = await this.walletService.deleteWallet(parsedParams.data.id);
         return res.status(200).json(deleted);
     }
+
+    restoreWallet = async (req: Request, res: Response): Promise<Response> => {
+        const parsedParams = idParamSchema.safeParse(req.params);
+        if (!parsedParams.success) {
+            return res.status(400).json({ errors: parsedParams.error.flatten() });
+        }
+        const restored = await this.walletService.restoreWallet(parsedParams.data.id, req.workspaceId!);
+        return res.status(200).json(restored);
+    }
 }

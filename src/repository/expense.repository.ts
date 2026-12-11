@@ -9,6 +9,7 @@ export class ExpenseRepository {
             SELECT e.*, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted,
                 c.name as category_name, (c.deleted_at IS NOT NULL) as category_deleted,
                 pm.name as payment_method_name, pm.kind as payment_method_kind,
+                pm.wallet_id as payment_method_wallet_id,
                 dw.name as destination_wallet_name, (dw.deleted_at IS NOT NULL) as destination_wallet_deleted
             FROM expenses e
             LEFT JOIN wallets w ON e.wallet_id = w.id
@@ -125,15 +126,37 @@ export class ExpenseRepository {
         return rows.length > 0;
     }
 
-    async deleteExpense(id: number): Promise<Expense> {
+    async listDeletedInstallments(groupId: number, fromIndex: number, workspaceId: number, deletedAt: Date): Promise<Expense[]> {
+        const { rows } = await pool.query(`
+            SELECT * FROM expenses
+            WHERE installment_group_id = $1 AND workspace_id = $2
+            AND installment_index >= $3 AND deleted_at = $4
+            ORDER BY installment_index ASC
+            `, [groupId, workspaceId, fromIndex, deletedAt]
+        );
+        return toCamelMany(rows);
+    }
+
+    async deleteExpense(id: number, deletedAt: Date = new Date()): Promise<Expense | undefined> {
         const { rows } = await pool.query(`
             UPDATE expenses
-            SET deleted_at = now()
+            SET deleted_at = $2
             WHERE id = $1 AND deleted_at IS NULL
+            RETURNING *
+            `, [id, deletedAt]
+        );
+        return rows[0] ? toCamel(rows[0]) : undefined;
+    }
+
+    async restoreExpense(id: number): Promise<Expense | undefined> {
+        const { rows } = await pool.query(`
+            UPDATE expenses
+            SET deleted_at = NULL
+            WHERE id = $1 AND deleted_at IS NOT NULL
             RETURNING *
             `, [id]
         );
-        return toCamel(rows[0]);
+        return rows[0] ? toCamel(rows[0]) : undefined;
     }
 
     async updatePaidStatus(

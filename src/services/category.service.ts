@@ -65,6 +65,23 @@ export class CategoryService {
     }
 
     async deleteCategory(id: number, workspaceId: number): Promise<Category> {
-        return await this.categoryRepository.deleteCategory(id, workspaceId);
+        const deleted = await this.categoryRepository.deleteCategory(id, workspaceId);
+        if (!deleted) {
+            throw new AppError(404, "Categoria não encontrada");
+        }
+        return deleted;
+    }
+
+    async restoreCategory(id: number, workspaceId: number): Promise<Category> {
+        const deleted = await this.categoryRepository.getDeletedCategory(id, workspaceId);
+        if (!deleted) {
+            throw new AppError(404, "Categoria não encontrada");
+        }
+        await this.assertUniqueName(deleted.name, workspaceId, id);
+        const restored = await this.categoryRepository.restoreCategory(id, workspaceId);
+        if (!restored) {
+            throw new AppError(404, "Categoria não encontrada");
+        }
+        return restored;
     }
 }

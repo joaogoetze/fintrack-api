@@ -18,3 +18,4 @@ incomeRoutes.post("/", incomeController.createIncome);
 incomeRoutes.put("/:id/paid", incomeController.updatePaidStatus);
 incomeRoutes.put("/:id", incomeController.updateIncome);
 incomeRoutes.delete("/:id", incomeController.deleteIncome);
+incomeRoutes.post("/:id/restore", incomeController.restoreIncome);

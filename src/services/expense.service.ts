@@ -210,9 +210,11 @@ export class ExpenseService {
     async deleteExpense(id: number, workspaceId: number, scope?: string): Promise<Expense> {
         const existing = await this.expenseRepository.getExpenseById(id, workspaceId);
 
-        if (!existing) {
-            throw new Error("Despesa não encontrada");
+        if (!existing || existing.deletedAt) {
+            throw new AppError(404, "Despesa não encontrada");
         }
+
+        const deletedAt = new Date();
 
         if (scope === "later" && existing.installmentGroupId && existing.installmentIndex != null) {
             const rows = await this.expenseRepository.listFromInstallment(
@@ -223,28 +225,81 @@ export class ExpenseService {
 
             let last = existing;
             for (const row of rows) {
-                const reversed = await this.transferRepository.reverseByExpense(row.id, workspaceId);
-                if (!reversed && row.paid && row.walletId) {
-                    await this.walletRepository.updateWalletValue({
-                        id: row.walletId,
-                        amount: row.amount,
-                        operation: "income",
-                    });
-                }
-                last = await this.expenseRepository.deleteExpense(row.id);
+                await this.reverseExpenseEffect(row, workspaceId);
+                const deleted = await this.expenseRepository.deleteExpense(row.id, deletedAt);
+                if (deleted) last = deleted;
             }
             return withDateOnly(last);
         }
 
-        const reversed = await this.transferRepository.reverseByExpense(id, workspaceId);
-        if (!reversed && existing.paid && existing.walletId) {
+        await this.reverseExpenseEffect(existing, workspaceId);
+        const deleted = await this.expenseRepository.deleteExpense(id, deletedAt);
+        if (!deleted) {
+            throw new AppError(404, "Despesa não encontrada");
+        }
+        return withDateOnly(deleted);
+    }
+
+    async restoreExpense(id: number, workspaceId: number, scope?: string): Promise<Expense> {
+        const existing = await this.expenseRepository.getExpenseById(id, workspaceId);
+        if (!existing?.deletedAt) {
+            throw new AppError(404, "Despesa não encontrada");
+        }
+
+        const targets = scope === "later" && existing.installmentGroupId && existing.installmentIndex != null
+            ? await this.expenseRepository.listDeletedInstallments(
+                existing.installmentGroupId,
+                existing.installmentIndex,
+                workspaceId,
+                existing.deletedAt,
+            )
+            : [existing];
+
+        if (targets.length === 0) {
+            throw new AppError(404, "Despesa não encontrada");
+        }
+
+        let last = existing;
+        for (const row of targets) {
+            await this.reapplyExpenseEffect(row, workspaceId);
+            const restored = await this.expenseRepository.restoreExpense(row.id);
+            if (restored) last = restored;
+        }
+        return withDateOnly(last);
+    }
+
+    private async reverseExpenseEffect(row: Expense, workspaceId: number): Promise<void> {
+        const reversed = await this.transferRepository.reverseByExpense(row.id, workspaceId);
+        if (!reversed && row.paid && row.walletId) {
             await this.walletRepository.updateWalletValue({
-                id: existing.walletId, 
-                amount: existing.amount, 
-                operation: "income"
+                id: row.walletId,
+                amount: Number(row.amount),
+                operation: "income",
             });
         }
-        return withDateOnly(await this.expenseRepository.deleteExpense(id));
+    }
+
+    private async reapplyExpenseEffect(row: Expense, workspaceId: number): Promise<void> {
+        if (!row.paid) return;
+        if (row.destinationWalletId && row.walletId) {
+            await this.transferRepository.createTransfer({
+                sourceWalletId: row.walletId,
+                destinationWalletId: row.destinationWalletId,
+                amount: Number(row.amount),
+                date: formatDateOnly(row.date) ?? format(new Date(), "yyyy-MM-dd"),
+                description: row.name,
+                workspaceId,
+                expenseId: row.id,
+            });
+            return;
+        }
+        if (row.walletId) {
+            await this.walletRepository.updateWalletValue({
+                id: row.walletId,
+                amount: Number(row.amount),
+                operation: "expense",
+            });
+        }
     }
 
     async getInvoiceCycle(id: number, workspaceId: number): Promise<{ count: number; total: number }> {

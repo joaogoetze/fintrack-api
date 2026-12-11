@@ -36,6 +36,18 @@ export class WalletService {
     }
 
     async deleteWallet(id: number): Promise<Wallet> {
-        return await this.walletRepository.deleteWallet(id);
+        const deleted = await this.walletRepository.deleteWallet(id);
+        if (!deleted) {
+            throw new AppError(404, "Carteira não encontrada");
+        }
+        return deleted;
+    }
+
+    async restoreWallet(id: number, workspaceId: number): Promise<Wallet> {
+        const restored = await this.walletRepository.restoreWallet(id, workspaceId);
+        if (!restored) {
+            throw new AppError(404, "Carteira não encontrada");
+        }
+        return restored;
     }
 }

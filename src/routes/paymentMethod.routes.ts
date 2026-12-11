@@ -15,3 +15,4 @@ paymentMethodRoutes.get("/", paymentMethodController.getPaymentMethods);
 paymentMethodRoutes.post("/", paymentMethodController.createPaymentMethod);
 paymentMethodRoutes.put("/:id", paymentMethodController.updatePaymentMethod);
 paymentMethodRoutes.delete("/:id", paymentMethodController.deletePaymentMethod);
+paymentMethodRoutes.post("/:id/restore", paymentMethodController.restorePaymentMethod);

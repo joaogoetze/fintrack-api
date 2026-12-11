@@ -17,3 +17,4 @@ recurringTransactionRoutes.get("/", recurringTransactionController.getRecurringT
 recurringTransactionRoutes.post("/", recurringTransactionController.createRecurringTransaction);
 recurringTransactionRoutes.put("/:id", recurringTransactionController.updateRecurringTransaction);
 recurringTransactionRoutes.delete("/:id", recurringTransactionController.deleteRecurringTransaction);
+recurringTransactionRoutes.post("/:id/restore", recurringTransactionController.restoreRecurringTransaction);

@@ -109,7 +109,17 @@ export class CategoryRepository {
         };
     }
 
-    async deleteCategory(id: number, workspaceId: number): Promise<Category> {
+    async getDeletedCategory(id: number, workspaceId: number): Promise<Category | undefined> {
+        const { rows } = await pool.query(`
+            SELECT *
+            FROM categories
+            WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NOT NULL
+            `, [id, workspaceId]
+        );
+        return rows[0] ? normalizeCategory(toCamel(rows[0])) : undefined;
+    }
+
+    async deleteCategory(id: number, workspaceId: number): Promise<Category | undefined> {
         const { rows } = await pool.query(`
             UPDATE categories
             SET deleted_at = now()
@@ -117,7 +127,18 @@ export class CategoryRepository {
             RETURNING *
             `, [id, workspaceId]
         );
-        return normalizeCategory(toCamel(rows[0]));
+        return rows[0] ? normalizeCategory(toCamel(rows[0])) : undefined;
+    }
+
+    async restoreCategory(id: number, workspaceId: number): Promise<Category | undefined> {
+        const { rows } = await pool.query(`
+            UPDATE categories
+            SET deleted_at = NULL
+            WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NOT NULL
+            RETURNING *
+            `, [id, workspaceId]
+        );
+        return rows[0] ? normalizeCategory(toCamel(rows[0])) : undefined;
     }
 }
 

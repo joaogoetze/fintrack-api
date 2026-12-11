@@ -20,6 +20,7 @@ const incomeSchema = z.object({
 const incomeItemSchema = incomeSchema
     .extend({
         walletName: z.string().nullable().optional(),
+        walletDeleted: z.boolean().optional(),
         paymentMethodName: z.string().nullable().optional(),
     });
 

@@ -27,10 +27,14 @@ const expenseItemSchema = expenseSchema
     .extend({ 
         walletName: z.string().nullable().optional(),
         categoryName: z.string().nullable().optional(),
+        walletDeleted: z.boolean().optional(),
+        categoryDeleted: z.boolean().optional(),
         paymentMethodName: z.string().nullable().optional(),
         paymentMethodKind: z.enum(["immediate", "invoice", "investment"]).nullable().optional(),
+        paymentMethodWalletId: z.number().nullable().optional(),
         destinationWalletId: z.number().nullable().optional(),
         destinationWalletName: z.string().nullable().optional(),
+        destinationWalletDeleted: z.boolean().optional(),
     });
 
 const expensesResponseSchema = z.object({

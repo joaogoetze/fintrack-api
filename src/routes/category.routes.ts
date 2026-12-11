@@ -17,3 +17,4 @@ categoryRoutes.put("/:id/estimate", categoryController.setMonthEstimate);
 categoryRoutes.get("/:id/impact", categoryController.getDeleteImpact);
 categoryRoutes.put("/:id", categoryController.updateCategory);
 categoryRoutes.delete("/:id", categoryController.deleteCategory);
+categoryRoutes.post("/:id/restore", categoryController.restoreCategory);

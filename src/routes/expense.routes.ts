@@ -23,3 +23,4 @@ expenseRoutes.post("/", expenseController.createExpense);
 expenseRoutes.put("/:id/paid", expenseController.updatePaidStatus);
 expenseRoutes.put("/:id", expenseController.updateExpense);
 expenseRoutes.delete("/:id", expenseController.deleteExpense);
+expenseRoutes.post("/:id/restore", expenseController.restoreExpense);

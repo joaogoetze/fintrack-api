@@ -52,6 +52,17 @@ export class ExpenseController {
         return res.status(200).json(deleted);
     }
 
+    restoreExpense = async (req: Request, res: Response): Promise<Response> => {
+        const parsedParams = idParamSchema.safeParse(req.params);
+        if (!parsedParams.success) {
+            return res.status(400).json({ errors: parsedParams.error.flatten() });
+        }
+        const workspaceId = req.workspaceId!;
+        const scope = req.query.scope === "later" ? "later" : undefined;
+        const restored = await this.expensesService.restoreExpense(parsedParams.data.id, workspaceId, scope);
+        return res.status(200).json(restored);
+    }
+
     getInvoiceCycle = async (req: Request, res: Response): Promise<Response> => {
         const parsedParams = idParamSchema.safeParse(req.params);
         if (!parsedParams.success) {

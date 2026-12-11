@@ -54,6 +54,19 @@ export class PaymentMethodService {
         return deleted;
     }
 
+    async restorePaymentMethod(id: number, workspaceId: number): Promise<PaymentMethod> {
+        const deleted = await this.paymentMethodRepository.getDeletedById(id, workspaceId);
+        if (!deleted) {
+            throw new AppError(404, "Método de pagamento não encontrado");
+        }
+        await this.assertUniqueName(deleted.name, workspaceId, id);
+        const restored = await this.paymentMethodRepository.restorePaymentMethod(id, workspaceId);
+        if (!restored) {
+            throw new AppError(404, "Método de pagamento não encontrado");
+        }
+        return restored;
+    }
+
     async requireActive(id: number, workspaceId: number): Promise<PaymentMethod> {
         const method = await this.paymentMethodRepository.getById(id, workspaceId);
         if (!method) {
