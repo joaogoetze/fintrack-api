@@ -68,7 +68,15 @@ export class DashboardRepository {
                 AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
                 AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.deleted_at IS NULL
-                ) AS materialized_recurring_income;
+                ) AS materialized_recurring_income,
+                (SELECT COALESCE(SUM(amount), 0)
+                FROM incomes
+                WHERE incomes.workspace_id = $2
+                AND incomes.due_date IS NOT NULL
+                AND incomes.due_date >= $1::date
+                AND incomes.due_date < ($1::date + INTERVAL '1 month')
+                AND incomes.deleted_at IS NULL
+                ) AS projected_income;
             `, [month + '-01', workspaceId]
         );
         return toCamel(rows[0]);

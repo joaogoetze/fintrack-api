@@ -18,6 +18,7 @@ export const summarySchema = z.object({
     unpaidExpenses: z.coerce.number().default(0),
     materializedRecurringIncome: z.coerce.number().default(0),
     materializedRecurringExpenses: z.coerce.number().default(0),
+    projectedIncome: z.coerce.number().default(0),
     categoryEstimateRemaining: z.coerce.number().default(0),
     categoryEstimates: z.array(categoryEstimateSchema).default([]),
     confirmedBalance: z.coerce.number(),

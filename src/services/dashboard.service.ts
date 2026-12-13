@@ -53,6 +53,7 @@ export class DashboardService {
         const unpaidExpenses = Number(summary.unpaidExpenses || 0);
         const materializedRecurringIncome = Number(summary.materializedRecurringIncome || 0);
         const materializedRecurringExpenses = Number(summary.materializedRecurringExpenses || 0);
+        const projectedIncome = Number(summary.projectedIncome || 0);
 
         await this.dashboardRepository.materializeMonthEstimates(month, workspaceId);
         const estimateRows = await this.dashboardRepository.getCategoryEstimates(month, workspaceId);
@@ -88,10 +89,11 @@ export class DashboardService {
             unpaidExpenses,
             materializedRecurringIncome,
             materializedRecurringExpenses,
+            projectedIncome,
             categoryEstimateRemaining,
             categoryEstimates,
             confirmedBalance: paidIncome - paidExpenses,
-            projectedBalance: materializedRecurringIncome - categoryEstimateTotal
+            projectedBalance: projectedIncome - categoryEstimateTotal
         };
     }
 
