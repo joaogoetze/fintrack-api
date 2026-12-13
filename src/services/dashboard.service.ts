@@ -91,7 +91,7 @@ export class DashboardService {
             categoryEstimateRemaining,
             categoryEstimates,
             confirmedBalance: paidIncome - paidExpenses,
-            projectedBalance: materializedRecurringIncome - (materializedRecurringExpenses + categoryEstimateTotal)
+            projectedBalance: materializedRecurringIncome - categoryEstimateTotal
         };
     }
 
