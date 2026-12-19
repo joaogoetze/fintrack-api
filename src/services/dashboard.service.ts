@@ -15,23 +15,23 @@ export class DashboardService {
         private walletRepository: WalletRepository,
     ) { }
 
-    async getOverview(month: string, workspaceId: number): Promise<{
+    async getOverview(month: string, workspaceId: number, memberId?: number): Promise<{
         summary: Summary;
         dueTransactions: DueTransaction[];
         expenses: ExpenseItem[];
         wallets: Wallet[];
     }> {
-        const { expenses } = await this.expenseService.getExpenses(month, workspaceId);
+        const { expenses } = await this.expenseService.getExpenses(month, workspaceId, memberId);
         await this.incomeService.getIncomes(month, workspaceId);
         const [summary, dueTransactions, wallets] = await Promise.all([
-            this.composeSummary(month, workspaceId),
-            this.listDues(month, workspaceId),
-            this.walletRepository.getWallets(workspaceId),
+            this.composeSummary(month, workspaceId, memberId),
+            this.listDues(month, workspaceId, memberId),
+            this.walletRepository.getWallets(workspaceId, memberId),
         ]);
         return { summary, dueTransactions, expenses, wallets };
     }
 
-    async getSummary(month: string, workspaceId: number): Promise<Summary> {
+    async getSummary(month: string, workspaceId: number, memberId?: number): Promise<Summary> {
         const summary = await this.dashboardRepository.getSummary(month, workspaceId);
 
         if (Number(summary.totalExpenses) === 0 && Number(summary.totalIncome) === 0) {
@@ -39,11 +39,11 @@ export class DashboardService {
             await this.incomeService.getIncomes(month, workspaceId);
         }
 
-        return this.composeSummary(month, workspaceId);
+        return this.composeSummary(month, workspaceId, memberId);
     }
 
-    private async composeSummary(month: string, workspaceId: number): Promise<Summary> {
-        const summary = await this.dashboardRepository.getSummary(month, workspaceId);
+    private async composeSummary(month: string, workspaceId: number, memberId?: number): Promise<Summary> {
+        const summary = await this.dashboardRepository.getSummary(month, workspaceId, memberId);
         const totalIncome = Number(summary.totalIncome);
         const paidIncome = Number(summary.paidIncome || 0);
         const unpaidIncome = Number(summary.unpaidIncome || 0);
@@ -56,7 +56,7 @@ export class DashboardService {
         const projectedIncome = Number(summary.projectedIncome || 0);
 
         await this.dashboardRepository.materializeMonthEstimates(month, workspaceId);
-        const estimateRows = await this.dashboardRepository.getCategoryEstimates(month, workspaceId);
+        const estimateRows = await this.dashboardRepository.getCategoryEstimates(month, workspaceId, memberId);
         const categoryEstimates: CategoryEstimate[] = estimateRows.map((row) => {
             const estimatedAmount = Number(row.estimatedAmount);
             const spent = Number(row.spent || 0);
@@ -97,16 +97,16 @@ export class DashboardService {
         };
     }
 
-    async getDueTransactions(month: string, workspaceId: number): Promise<DueTransaction[]> {
+    async getDueTransactions(month: string, workspaceId: number, memberId?: number): Promise<DueTransaction[]> {
         await this.expenseService.getExpenses(month, workspaceId);
         await this.incomeService.getIncomes(month, workspaceId);
-        return this.listDues(month, workspaceId);
+        return this.listDues(month, workspaceId, memberId);
     }
 
-    private async listDues(month: string, workspaceId: number): Promise<DueTransaction[]> {
+    private async listDues(month: string, workspaceId: number, memberId?: number): Promise<DueTransaction[]> {
         const [dueExpenses, dueIncomes] = await Promise.all([
-            this.dashboardRepository.getDueExpenses(month, workspaceId),
-            this.dashboardRepository.getDueIncomes(month, workspaceId),
+            this.dashboardRepository.getDueExpenses(month, workspaceId, memberId),
+            this.dashboardRepository.getDueIncomes(month, workspaceId, memberId),
         ]);
         
         const transactions = [...dueExpenses, ...dueIncomes];

@@ -62,7 +62,7 @@ export class RecurringTransactionRepository {
         return toCamelMany(rows);
     }
 
-    async getRecurringTransactions(workspaceId: number, type?: string): Promise<RecurringTransactionItem[]> {
+    async getRecurringTransactions(workspaceId: number, type?: string, memberId?: number): Promise<RecurringTransactionItem[]> {
         let query = `
             SELECT rt.*, c.name as category_name, (c.deleted_at IS NOT NULL) as category_deleted,
                 pm.name as payment_method_name, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted
@@ -76,8 +76,13 @@ export class RecurringTransactionRepository {
         const params: any[] = [workspaceId];
 
         if (type) {
-            query += ` AND rt.type = $2`;
+            query += ` AND rt.type = $${params.length + 1}`;
             params.push(type);
+        }
+
+        if (memberId != null) {
+            query += ` AND rt.member_id = $${params.length + 1}`;
+            params.push(memberId);
         }
 
         query += ` ORDER BY rt.type ASC, rt.due_date ASC, rt.id DESC`;

@@ -38,8 +38,8 @@ export class IncomeRepository {
     async createIncome(data: CreateIncomeRequest): Promise<Income> {
         const { rows } = await pool.query(`
             INSERT INTO incomes
-            (name, amount, date, due_date, wallet_id, recurring_transaction_id, paid, workspace_id, member_id, payment_method_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            (name, amount, date, due_date, wallet_id, recurring_transaction_id, paid, workspace_id, member_id, payment_method_id, projected)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
             RETURNING *
             `, [
                 data.name, 
@@ -52,6 +52,7 @@ export class IncomeRepository {
                 data.workspaceId,
                 data.memberId ?? null,
                 data.paymentMethodId ?? null,
+                data.projected ?? Boolean(data.dueDate),
             ]
         );
         return toCamel(rows[0]);
@@ -60,10 +61,10 @@ export class IncomeRepository {
     async updateIncome(data: UpdateIncomeRequest): Promise<Income> {
         const { rows } = await pool.query(`
             UPDATE incomes
-            SET name = $1, amount = $2, date = $3, due_date = $4, wallet_id = $5, paid = $6, member_id = $7, payment_method_id = $8
-            WHERE id = $9
+            SET name = $1, amount = $2, date = $3, due_date = $4, wallet_id = $5, paid = $6, member_id = $7, payment_method_id = $8, projected = $9
+            WHERE id = $10
             RETURNING *
-            `, [data.name, data.amount, data.date || null, data.dueDate || null, data.walletId || null, data.paid ?? false, data.memberId ?? null, data.paymentMethodId ?? null, data.id]
+            `, [data.name, data.amount, data.date || null, data.dueDate || null, data.walletId || null, data.paid ?? false, data.memberId ?? null, data.paymentMethodId ?? null, data.projected ?? false, data.id]
         );
         return toCamel(rows[0]);
     }

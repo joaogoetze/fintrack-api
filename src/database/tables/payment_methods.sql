@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS public.payment_methods
 (
     id serial NOT NULL,
     name character varying COLLATE pg_catalog."default" NOT NULL,
-    wallet_id integer NOT NULL,
+    wallet_id integer,
     workspace_id integer NOT NULL,
     kind character varying COLLATE pg_catalog."default" DEFAULT 'immediate',
     closing_day integer,

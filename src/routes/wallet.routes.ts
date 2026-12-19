@@ -1,13 +1,16 @@
 import { Router } from "express";
 import { DeleteImpactRepository } from "../repository/deleteImpact.repository";
+import { PaymentMethodRepository } from "../repository/paymentMethod.repository";
 import { WalletRepository } from "../repository/wallet.repository";
+import { PaymentMethodService } from "../services/paymentMethod.service";
 import { WalletService } from "../services/wallet.service";
 import { WalletController } from "../controllers/wallet.controller";
 
 export const walletRoutes = Router();
 
 const walletRepository = new WalletRepository();
-const walletService = new WalletService(walletRepository, new DeleteImpactRepository());
+const paymentMethodService = new PaymentMethodService(new PaymentMethodRepository(), walletRepository);
+const walletService = new WalletService(walletRepository, new DeleteImpactRepository(), paymentMethodService);
 const walletController = new WalletController(walletService);
 
 walletRoutes.get("/", walletController.getWallets);

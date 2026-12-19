@@ -45,13 +45,13 @@ export const dashboardService = new DashboardService(
     walletRepository,
 );
 const deleteImpactRepository = new DeleteImpactRepository();
-export const walletService = new WalletService(walletRepository, deleteImpactRepository);
+export const paymentMethodService = new PaymentMethodService(paymentMethodRepository, walletRepository);
+export const walletService = new WalletService(walletRepository, deleteImpactRepository, paymentMethodService);
 export const categoryService = new CategoryService(new CategoryRepository(), deleteImpactRepository);
 export const recurringService = new RecurringTransactionService(
     recurringTransactionRepository,
     paymentMethodRepository,
     walletRepository,
 );
-export const paymentMethodService = new PaymentMethodService(paymentMethodRepository, walletRepository);
 export const transferService = new TransferService(transferRepository);
 export const apiTokenService = new ApiTokenService(new ApiTokenRepository(), new AuthRepository());

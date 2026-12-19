@@ -14,18 +14,20 @@ function normalize(row: PaymentMethod): PaymentMethod {
         closingDay: row.closingDay ?? null,
         dueDay: row.dueDay ?? null,
         walletMemberId: row.walletMemberId ?? null,
+        walletId: row.walletId ?? null,
     };
 }
 
 export class PaymentMethodRepository {
-    async getPaymentMethods(workspaceId: number): Promise<PaymentMethod[]> {
+    async getPaymentMethods(workspaceId: number, memberId?: number): Promise<PaymentMethod[]> {
         const { rows } = await pool.query(`
             SELECT pm.*, w.name AS wallet_name, w.member_id AS wallet_member_id
             FROM payment_methods pm
-            JOIN wallets w ON w.id = pm.wallet_id
+            LEFT JOIN wallets w ON w.id = pm.wallet_id
             WHERE pm.workspace_id = $1 AND pm.deleted_at IS NULL
+            AND ($2::int IS NULL OR w.member_id = $2)
             ORDER BY pm.name ASC
-            `, [workspaceId]
+            `, [workspaceId, memberId ?? null]
         );
         return toCamelMany(rows).map(normalize);
     }
@@ -34,7 +36,7 @@ export class PaymentMethodRepository {
         const { rows } = await pool.query(`
             SELECT pm.*, w.name AS wallet_name, w.member_id AS wallet_member_id
             FROM payment_methods pm
-            JOIN wallets w ON w.id = pm.wallet_id
+            LEFT JOIN wallets w ON w.id = pm.wallet_id
             WHERE pm.id = $1 AND pm.workspace_id = $2 AND pm.deleted_at IS NULL
             `, [id, workspaceId]
         );
@@ -45,7 +47,7 @@ export class PaymentMethodRepository {
         const { rows } = await pool.query(`
             SELECT pm.*, w.name AS wallet_name, w.member_id AS wallet_member_id
             FROM payment_methods pm
-            JOIN wallets w ON w.id = pm.wallet_id
+            LEFT JOIN wallets w ON w.id = pm.wallet_id
             WHERE pm.workspace_id = $1
             AND pm.deleted_at IS NULL
             AND lower(pm.name) = lower($2)
@@ -59,7 +61,7 @@ export class PaymentMethodRepository {
             INSERT INTO payment_methods (name, wallet_id, workspace_id, kind, closing_day, due_day)
             VALUES ($1, $2, $3, $4, $5, $6)
             RETURNING *
-            `, [data.name, data.walletId, data.workspaceId, data.kind ?? "immediate", data.closingDay ?? null, data.dueDay ?? null]
+            `, [data.name, data.kind === "investment" ? null : data.walletId, data.workspaceId, data.kind ?? "immediate", data.closingDay ?? null, data.dueDay ?? null]
         );
         const created = toCamel(rows[0]) as PaymentMethod;
         const full = await this.getById(created.id, data.workspaceId);
@@ -94,7 +96,7 @@ export class PaymentMethodRepository {
         const { rows } = await pool.query(`
             SELECT pm.*, w.name AS wallet_name, w.member_id AS wallet_member_id
             FROM payment_methods pm
-            JOIN wallets w ON w.id = pm.wallet_id
+            LEFT JOIN wallets w ON w.id = pm.wallet_id
             WHERE pm.id = $1 AND pm.workspace_id = $2 AND pm.deleted_at IS NOT NULL
             `, [id, workspaceId]
         );

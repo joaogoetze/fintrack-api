@@ -43,6 +43,7 @@ export const recurringTransactionItemSchema = z.object({
 
 export const getRecurringTransactionsQuerySchema = z.object({
     type: z.enum(["income", "expense"]).optional(),
+    memberId: z.coerce.number().int().positive().optional(),
 });
 
 export const createRecurringTransactionSchema = recurringTransactionSchema

@@ -58,6 +58,7 @@ export const createExpenseSchema = expenseSchema
         paymentMethodId: true,
         purchasedAt: true,
         installmentCount: true,
+        destinationWalletId: true,
     })
     .extend({
         name: nameLimit,
@@ -77,6 +78,7 @@ export const updateExpenseSchema = expenseSchema
         recurringTransactionId: true,
         workspaceId: true,
         paid: true,
+        destinationWalletId: true,
     })
     .extend({
         id: z.number(),

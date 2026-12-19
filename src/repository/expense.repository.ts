@@ -44,8 +44,8 @@ export class ExpenseRepository {
     async createExpense(data: CreateExpenseRequest): Promise<Expense> {
         const { rows } = await pool.query(`
             INSERT INTO expenses
-            (name, amount, date, due_date, wallet_id, category_id, recurring_transaction_id, paid, workspace_id, member_id, payment_method_id, purchased_at, installment_group_id, installment_index, installment_count)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+            (name, amount, date, due_date, wallet_id, category_id, recurring_transaction_id, paid, workspace_id, member_id, payment_method_id, purchased_at, installment_group_id, installment_index, installment_count, destination_wallet_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
             RETURNING *
             `, [
                 data.name, 
@@ -63,6 +63,7 @@ export class ExpenseRepository {
                 data.installmentGroupId ?? null,
                 data.installmentIndex ?? null,
                 data.installmentCount ?? null,
+                data.destinationWalletId ?? null,
             ]
         );
         return toCamel(rows[0]);
@@ -102,13 +103,29 @@ export class ExpenseRepository {
         );
     }
 
+    async patchInstallmentShared(data: {
+        id: number;
+        name: string;
+        amount: number;
+        categoryId: number | null;
+        memberId: number | null;
+        paymentMethodId: number | null;
+    }): Promise<void> {
+        await pool.query(`
+            UPDATE expenses
+            SET name = $1, amount = $2, category_id = $3, member_id = $4, payment_method_id = $5
+            WHERE id = $6
+            `, [data.name, data.amount, data.categoryId, data.memberId, data.paymentMethodId, data.id]
+        );
+    }
+
     async updateExpense(data: UpdateExpenseRequest): Promise<Expense> {
         const { rows } = await pool.query(`
             UPDATE expenses
-            SET name = $1, amount = $2, date = $3, due_date = $4, wallet_id = $5, category_id = $6, paid = $7, member_id = $8, payment_method_id = $9
-            WHERE id = $10
+            SET name = $1, amount = $2, date = $3, due_date = $4, wallet_id = $5, category_id = $6, paid = $7, member_id = $8, payment_method_id = $9, destination_wallet_id = $10
+            WHERE id = $11
             RETURNING *
-            `, [data.name, data.amount, data.date || null, data.dueDate || null, data.walletId || null, data.categoryId || null, data.paid ?? false, data.memberId ?? null, data.paymentMethodId ?? null, data.id]
+            `, [data.name, data.amount, data.date || null, data.dueDate || null, data.walletId || null, data.categoryId || null, data.paid ?? false, data.memberId ?? null, data.paymentMethodId ?? null, data.destinationWalletId ?? null, data.id]
         );
         return toCamel(rows[0]);
     }

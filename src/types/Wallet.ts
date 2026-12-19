@@ -16,6 +16,16 @@ const walletsResponseSchema = z.object({
 
 const nameLimit = z.string().trim().min(1, "Nome é obrigatório").max(80, "Nome deve ter no máximo 80 caracteres");
 
+const walletCreateMethodSchema = z.object({
+    kind: z.enum(["immediate", "invoice"]),
+    closingDay: z.number().int().min(1).max(31).nullable().optional(),
+    dueDay: z.number().int().min(1).max(31).nullable().optional(),
+}).superRefine((value, ctx) => {
+    if (value.kind === "invoice" && (value.closingDay == null || value.dueDay == null)) {
+        ctx.addIssue({ code: "custom", message: "Informe o dia de fechamento e o dia de vencimento", path: ["closingDay"] });
+    }
+});
+
 export const createWalletSchema = walletSchema
     .pick({
         name: true,
@@ -23,7 +33,10 @@ export const createWalletSchema = walletSchema
         workspaceId: true,
         memberId: true,
     })
-    .extend({ name: nameLimit });
+    .extend({
+        name: nameLimit,
+        methods: z.array(walletCreateMethodSchema).optional(),
+    });
 
 export const updateWalletSchema = walletSchema
     .pick({

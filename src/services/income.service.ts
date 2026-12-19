@@ -2,7 +2,7 @@ import { IncomeRepository } from "../repository/income.repository";
 import { RecurringTransactionRepository } from "../repository/recurringTransaction.repository";
 import { WalletRepository } from "../repository/wallet.repository";
 import { CreateIncomeRequest, UpdateIncomeRequest, Income, IncomeItem, IncomesResponse, UpdateIncomePaidStatusRequest } from "../types/Income";
-import { materializeRecurring, toListResponse } from "../utils/transactions";
+import { filterByMember, materializeRecurring, toListResponse } from "../utils/transactions";
 import { resolvePayment } from "../utils/paid";
 import { formatDateOnly, withDateOnly } from "../utils/dates";
 import { AppError } from "../utils/errors";
@@ -24,7 +24,7 @@ export class IncomeService {
         return wallet.id;
     }
 
-    async getIncomes(month: string, workspaceId: number): Promise<IncomesResponse> {
+    async getIncomes(month: string, workspaceId: number, memberId?: number): Promise<IncomesResponse> {
         const incomes = await this.incomeRepository.getIncomes(month, workspaceId);
         await materializeRecurring({
             month,
@@ -35,12 +35,14 @@ export class IncomeService {
             create: (data) => this.createIncome(data),
             hasInstance: (id) => this.incomeRepository.hasRecurringInMonth(id, month, workspaceId),
         });
-        const { items, total, totalPaid, totalUnpaid } = toListResponse<IncomeItem>(incomes);
+        const { items, total, totalPaid, totalUnpaid } = toListResponse<IncomeItem>(
+            filterByMember(incomes, memberId)
+        );
         return { incomes: items, total, totalPaid, totalUnpaid };
     }
 
     async createIncome(data: CreateIncomeRequest): Promise<Income> {
-        let { name, amount, date, dueDate, walletId, recurringTransactionId, paid, workspaceId, memberId } = data;
+        let { name, amount, date, dueDate, walletId, recurringTransactionId, paid, workspaceId, memberId, projected } = data;
 
         const resolvedWalletId = await this.assertWallet(walletId, workspaceId);
         if ((date || paid) && !resolvedWalletId) {
@@ -58,6 +60,7 @@ export class IncomeService {
             paymentMethodId: null,
             recurringTransactionId: recurringTransactionId || null,
             paid: payment.paid,
+            projected: projected ?? Boolean(dueDate),
             workspaceId,
             memberId: resolvedMemberId,
         });
@@ -117,6 +120,7 @@ export class IncomeService {
             walletId: payment.walletId,
             paymentMethodId: null,
             paid: payment.paid,
+            projected: i.projected ?? existing.projected ?? Boolean(newDueDate),
             workspaceId,
             memberId: newMemberId,
         });

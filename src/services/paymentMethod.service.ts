@@ -14,17 +14,27 @@ export class PaymentMethodService {
         private walletRepository: WalletRepository,
     ) {}
 
-    async getPaymentMethods(workspaceId: number): Promise<PaymentMethodsResponse> {
-        const paymentMethods = await this.paymentMethodRepository.getPaymentMethods(workspaceId);
+    async getPaymentMethods(workspaceId: number, memberId?: number): Promise<PaymentMethodsResponse> {
+        const paymentMethods = await this.paymentMethodRepository.getPaymentMethods(workspaceId, memberId);
         return { paymentMethods, total: paymentMethods.length };
     }
 
     async createPaymentMethod(data: CreatePaymentMethodRequest): Promise<PaymentMethod> {
         const name = data.name.trim();
         const normalized = this.normalizeKind(data.kind, data.closingDay, data.dueDay);
-        await this.assertWallet(data.walletId, data.workspaceId);
+        if (normalized.kind !== "investment") {
+            if (data.walletId == null) {
+                throw new AppError(400, "Selecione uma carteira");
+            }
+            await this.assertWallet(data.walletId, data.workspaceId);
+        }
         await this.assertUniqueName(name, data.workspaceId);
-        return this.paymentMethodRepository.createPaymentMethod({ ...data, name, ...normalized });
+        return this.paymentMethodRepository.createPaymentMethod({
+            ...data,
+            name,
+            walletId: normalized.kind === "investment" ? null : data.walletId,
+            ...normalized,
+        });
     }
 
     async updatePaymentMethod(data: UpdatePaymentMethodRequest, workspaceId: number): Promise<PaymentMethod> {
@@ -92,7 +102,10 @@ export class PaymentMethodService {
         return { kind: "immediate", closingDay: null, dueDay: null };
     }
 
-    private async assertWallet(walletId: number, workspaceId: number): Promise<void> {
+    private async assertWallet(walletId: number | null | undefined, workspaceId: number): Promise<void> {
+        if (walletId == null) {
+            throw new AppError(400, "Selecione uma carteira");
+        }
         const wallets = await this.walletRepository.getWallets(workspaceId);
         if (!wallets.some((wallet) => wallet.id === walletId)) {
             throw new AppError(400, "Carteira não encontrada");

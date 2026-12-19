@@ -14,13 +14,15 @@ export class WalletRepository {
         return toCamel(rows[0]);
     }
 
-    async getWallets(workspaceId: number): Promise<Wallet[]> {
+    async getWallets(workspaceId: number, memberId?: number): Promise<Wallet[]> {
+        const params: (number | null)[] = [workspaceId, memberId ?? null];
         const { rows } = await pool.query(`
             SELECT *
             FROM wallets
             WHERE workspace_id = $1 AND deleted_at IS NULL
+            AND ($2::int IS NULL OR member_id = $2)
             ORDER BY id DESC
-            `, [workspaceId]
+            `, params
         );
         return toCamelMany(rows);
     }

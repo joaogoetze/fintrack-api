@@ -2,20 +2,21 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getMcpContext } from "../context";
 import { resolveToolMember } from "../member";
-import { dateField, registerTool } from "../registerTool";
+import { dateField, memberIdFilterField, registerTool } from "../registerTool";
 import { recurringService, recurringTransactionRepository } from "../services";
 
 export function registerRecurringTools(server: McpServer): void {
     registerTool(
         server,
         "list_recurring",
-        "Lista templates da aba Recorrentes (não as instâncias do mês). netAmount é o saldo dos templates (receitas menos despesas recorrentes). Instâncias do mês estão em list_expenses / list_incomes depois que o mês é aberto.",
+        "Lista templates da aba Recorrentes (não as instâncias do mês). netAmount é o saldo dos templates (receitas menos despesas recorrentes). Instâncias do mês estão em list_expenses / list_incomes depois que o mês é aberto. memberId opcional filtra pela filiação.",
         {
             type: z.enum(["income", "expense"]).optional().describe("Filtrar por receita ou despesa; omitir lista os dois"),
+            memberId: memberIdFilterField,
         },
-        async ({ type }) => {
+        async ({ type, memberId }) => {
             const { workspaceId } = getMcpContext();
-            return recurringService.getRecurringTransactions(workspaceId, type);
+            return recurringService.getRecurringTransactions(workspaceId, type, memberId);
         }
     );
 

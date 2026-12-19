@@ -2,9 +2,13 @@ import { pool } from "../database";
 import { toCamel, toCamelMany } from "../utils/case";
 import { DueTransaction } from "../types/Dashboard";
 
+function andMember(alias: string): string {
+    return `AND ($3::int IS NULL OR ${alias}.member_id = $3)`;
+}
+
 export class DashboardRepository {
 
-    async getSummary(month: string, workspaceId: number): Promise<any> {
+    async getSummary(month: string, workspaceId: number, memberId?: number): Promise<any> {
         const { rows } = await pool.query(`
             SELECT
                 (SELECT COALESCE(SUM(amount), 0)
@@ -13,6 +17,7 @@ export class DashboardRepository {
                 AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) >= $1::date
                 AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.deleted_at IS NULL
+                ${andMember("expenses")}
                 ) AS total_expenses,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM expenses
@@ -21,6 +26,7 @@ export class DashboardRepository {
                 AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.paid = true
                 AND expenses.deleted_at IS NULL
+                ${andMember("expenses")}
                 ) AS paid_expenses,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM expenses
@@ -29,6 +35,7 @@ export class DashboardRepository {
                 AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.paid = false
                 AND expenses.deleted_at IS NULL
+                ${andMember("expenses")}
                 ) AS unpaid_expenses,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM expenses
@@ -37,6 +44,7 @@ export class DashboardRepository {
                 AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) >= $1::date
                 AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.deleted_at IS NULL
+                ${andMember("expenses")}
                 ) AS materialized_recurring_expenses,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
@@ -44,6 +52,7 @@ export class DashboardRepository {
                 AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
                 AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.deleted_at IS NULL
+                ${andMember("incomes")}
                 ) AS total_income,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
@@ -52,6 +61,7 @@ export class DashboardRepository {
                 AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.paid = true
                 AND incomes.deleted_at IS NULL
+                ${andMember("incomes")}
                 ) AS paid_income,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
@@ -60,6 +70,7 @@ export class DashboardRepository {
                 AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.paid = false
                 AND incomes.deleted_at IS NULL
+                ${andMember("incomes")}
                 ) AS unpaid_income,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
@@ -68,21 +79,23 @@ export class DashboardRepository {
                 AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
                 AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.deleted_at IS NULL
+                ${andMember("incomes")}
                 ) AS materialized_recurring_income,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
                 WHERE incomes.workspace_id = $2
-                AND incomes.due_date IS NOT NULL
-                AND incomes.due_date >= $1::date
-                AND incomes.due_date < ($1::date + INTERVAL '1 month')
+                AND incomes.projected = true
+                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
+                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.deleted_at IS NULL
+                ${andMember("incomes")}
                 ) AS projected_income;
-            `, [month + '-01', workspaceId]
+            `, [month + '-01', workspaceId, memberId ?? null]
         );
         return toCamel(rows[0]);
     }
 
-    async getDueExpenses(month: string, workspaceId: number): Promise<DueTransaction[]> {
+    async getDueExpenses(month: string, workspaceId: number, memberId?: number): Promise<DueTransaction[]> {
         const { rows } = await pool.query(`
             SELECT e.*, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted,
                 c.name as category_name, (c.deleted_at IS NOT NULL) as category_deleted,
@@ -98,15 +111,16 @@ export class DashboardRepository {
             AND e.due_date >= $1::date
             AND e.due_date < ($1::date + INTERVAL '1 month')
             AND e.deleted_at IS NULL
+            ${andMember("e")}
             ORDER BY e.paid ASC,
                 CASE WHEN e.paid THEN NULL ELSE e.due_date END ASC NULLS LAST,
                 CASE WHEN e.paid THEN e.date ELSE NULL END DESC NULLS LAST
-            `, [month + '-01', workspaceId]
+            `, [month + '-01', workspaceId, memberId ?? null]
         );
         return toCamelMany(rows);
     }
 
-    async getDueIncomes(month: string, workspaceId: number): Promise<DueTransaction[]> {
+    async getDueIncomes(month: string, workspaceId: number, memberId?: number): Promise<DueTransaction[]> {
         const { rows } = await pool.query(`
             SELECT i.*, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted, pm.name as payment_method_name, 'income' AS type
             FROM incomes i
@@ -116,10 +130,11 @@ export class DashboardRepository {
             AND i.due_date >= $1::date
             AND i.due_date < ($1::date + INTERVAL '1 month')
             AND i.deleted_at IS NULL
+            ${andMember("i")}
             ORDER BY i.paid ASC,
                 CASE WHEN i.paid THEN NULL ELSE i.due_date END ASC NULLS LAST,
                 CASE WHEN i.paid THEN i.date ELSE NULL END DESC NULLS LAST
-            `, [month + '-01', workspaceId]
+            `, [month + '-01', workspaceId, memberId ?? null]
         );
         return toCamelMany(rows);
     }
@@ -138,7 +153,7 @@ export class DashboardRepository {
         );
     }
 
-    async getCategoryEstimates(month: string, workspaceId: number): Promise<{
+    async getCategoryEstimates(month: string, workspaceId: number, memberId?: number): Promise<{
         id: number;
         name: string;
         estimatedAmount: number;
@@ -159,6 +174,7 @@ export class DashboardRepository {
                 AND ex.deleted_at IS NULL
                 AND COALESCE(ex.due_date, ex.date, ex.created_at::date, now()::date) >= $1::date
                 AND COALESCE(ex.due_date, ex.date, ex.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                ${andMember("ex")}
                 GROUP BY ex.category_id
             ) spent ON spent.category_id = c.id
             WHERE e.workspace_id = $2
@@ -166,7 +182,7 @@ export class DashboardRepository {
             AND e.amount IS NOT NULL
             AND c.deleted_at IS NULL
             ORDER BY c.name ASC
-            `, [month + '-01', workspaceId]
+            `, [month + '-01', workspaceId, memberId ?? null]
         );
         return toCamelMany(rows);
     }

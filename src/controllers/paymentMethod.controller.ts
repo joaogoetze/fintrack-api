@@ -1,14 +1,18 @@
 import { Request, Response } from "express";
 import { PaymentMethodService } from "../services/paymentMethod.service";
 import { createPaymentMethodSchema, updatePaymentMethodSchema } from "../types/PaymentMethod";
-import { idParamSchema } from "../types/Params";
+import { idParamSchema, memberIdQuerySchema } from "../types/Params";
 
 export class PaymentMethodController {
     constructor(private paymentMethodService: PaymentMethodService) {}
 
     getPaymentMethods = async (req: Request, res: Response): Promise<Response> => {
+        const query = memberIdQuerySchema.safeParse(req.query);
+        if (!query.success) {
+            return res.status(400).json({ errors: query.error.flatten() });
+        }
         const workspaceId = req.workspaceId!;
-        const result = await this.paymentMethodService.getPaymentMethods(workspaceId);
+        const result = await this.paymentMethodService.getPaymentMethods(workspaceId, query.data.memberId);
         return res.status(200).json(result);
     }
 

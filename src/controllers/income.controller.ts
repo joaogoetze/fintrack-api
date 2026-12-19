@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { IncomeService } from "../services/income.service";
-import { idParamSchema, monthParamSchema } from "../types/Params";
+import { idParamSchema, memberIdQuerySchema, monthParamSchema } from "../types/Params";
 import { createIncomeSchema, updateIncomeSchema, updateIncomePaidStatusSchema } from "../types/Income";
 
 export class IncomeController {
@@ -11,8 +11,12 @@ export class IncomeController {
         if (!parsed.success) {
             return res.status(400).json({ errors: parsed.error.flatten() });
         }
+        const query = memberIdQuerySchema.safeParse(req.query);
+        if (!query.success) {
+            return res.status(400).json({ errors: query.error.flatten() });
+        }
         const workspaceId = req.workspaceId!;
-        const incomes = await this.incomeService.getIncomes(parsed.data.month, workspaceId);
+        const incomes = await this.incomeService.getIncomes(parsed.data.month, workspaceId, query.data.memberId);
         return res.status(200).json(incomes);
     }
 

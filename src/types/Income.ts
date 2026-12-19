@@ -12,6 +12,7 @@ const incomeSchema = z.object({
     recurringTransactionId: z.number().nullable(),
     dueDate: z.string().date().nullable(),
     paid: z.boolean(),
+    projected: z.boolean().optional(),
     workspaceId: z.coerce.number(),
     memberId: z.number().nullable(),
     deletedAt: z.coerce.date().nullable(),
@@ -42,6 +43,7 @@ export const createIncomeSchema = incomeSchema
         dueDate: true,
         walletId: true,
         paymentMethodId: true,
+        projected: true,
     })
     .extend({
         name: nameLimit,
@@ -60,6 +62,7 @@ export const updateIncomeSchema = incomeSchema
         recurringTransactionId: true,
         workspaceId: true,
         paid: true,
+        projected: true,
     })
     .extend({
         id: z.number(),

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS public.incomes
     recurring_transaction_id integer,
     due_date date,
     paid boolean DEFAULT true,
+    projected boolean NOT NULL DEFAULT false,
     deleted_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now(),
     workspace_id integer,
@@ -18,3 +19,4 @@ CREATE TABLE IF NOT EXISTS public.incomes
 
 ALTER TABLE public.incomes ADD COLUMN IF NOT EXISTS member_id integer;
 ALTER TABLE public.incomes ADD COLUMN IF NOT EXISTS payment_method_id integer;
+ALTER TABLE public.incomes ADD COLUMN IF NOT EXISTS projected boolean NOT NULL DEFAULT false;

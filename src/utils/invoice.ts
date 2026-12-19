@@ -41,9 +41,11 @@ export function invoiceDueDate(
     return clampDayInMonth(`${year}-${mm}`, dueDay);
 }
 
-export function splitInstallments(total: number, count: number): number[] {
-    const cents = Math.round(total * 100);
-    const base = Math.floor(cents / count);
-    const remainder = cents - base * count;
-    return Array.from({ length: count }, (_, index) => (base + (index === count - 1 ? remainder : 0)) / 100);
+export function installmentBaseName(name: string): string {
+    return name.replace(/\s*\(\d+\/\d+\)$/, "").trim();
+}
+
+export function installmentLabel(base: string, index: number, count: number): string {
+    if (count <= 1) return base;
+    return `${base} (${index}/${count})`;
 }

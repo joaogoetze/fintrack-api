@@ -5,7 +5,7 @@ const nameLimit = z.string().trim().min(1, "Nome é obrigatório").max(80, "Nome
 const paymentMethodSchema = z.object({
     id: z.number(),
     name: z.string().min(1, "Nome é obrigatório"),
-    walletId: z.number(),
+    walletId: z.number().nullable(),
     walletName: z.string().optional(),
     walletMemberId: z.number().nullable().optional(),
     kind: z.enum(["immediate", "invoice", "investment"]).default("immediate"),
@@ -30,11 +30,14 @@ export const createPaymentMethodSchema = paymentMethodSchema
         closingDay: true,
         dueDay: true,
     })
-    .partial({ kind: true, closingDay: true, dueDay: true })
+    .partial({ walletId: true, kind: true, closingDay: true, dueDay: true })
     .extend({ name: nameLimit })
     .superRefine((value, ctx) => {
         if (value.kind === "invoice" && (value.closingDay == null || value.dueDay == null)) {
             ctx.addIssue({ code: "custom", message: "Informe o dia de fechamento e o dia de vencimento", path: ["closingDay"] });
+        }
+        if (value.kind !== "investment" && value.walletId == null) {
+            ctx.addIssue({ code: "custom", message: "Selecione uma carteira", path: ["walletId"] });
         }
     });
 

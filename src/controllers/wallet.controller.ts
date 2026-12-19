@@ -1,14 +1,18 @@
 import { Request, Response } from "express";
 import { WalletService } from "../services/wallet.service";
 import { createWalletSchema, updateWalletSchema } from "../types/Wallet";
-import { idParamSchema } from "../types/Params";
+import { idParamSchema, memberIdQuerySchema } from "../types/Params";
 
 export class WalletController {
     constructor(private walletService: WalletService) {}
 
     getWallets = async (req: Request, res: Response): Promise<Response> => {
+        const query = memberIdQuerySchema.safeParse(req.query);
+        if (!query.success) {
+            return res.status(400).json({ errors: query.error.flatten() });
+        }
         const workspaceId = req.workspaceId!;
-        const wallets = await this.walletService.getWallets(workspaceId);
+        const wallets = await this.walletService.getWallets(workspaceId, query.data.memberId);
         return res.status(200).json(wallets);
     }
 

@@ -2,25 +2,25 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getMcpContext } from "../context";
 import { resolveToolMember } from "../member";
-import { dateField, monthField, registerTool } from "../registerTool";
+import { dateField, memberIdFilterField, monthField, registerTool } from "../registerTool";
 import { incomeRepository, incomeService } from "../services";
 
 export function registerIncomeTools(server: McpServer): void {
     registerTool(
         server,
         "list_incomes",
-        "Lista receitas lançadas no mês (recebidas e a receber), inclusive instâncias de recorrentes. Receita não tem categoria. Templates: list_recurring. Resumo: get_month_summary. month = yyyy-MM. Listar materializa recorrentes.",
-        { month: monthField },
-        async ({ month }) => {
+        "Lista receitas lançadas no mês (recebidas e a receber), inclusive instâncias de recorrentes. Receita não tem categoria. Templates: list_recurring. Resumo: get_month_summary. month = yyyy-MM. Listar materializa recorrentes. memberId opcional filtra pela filiação; sem membro some com o filtro.",
+        { month: monthField, memberId: memberIdFilterField },
+        async ({ month, memberId }) => {
             const { workspaceId } = getMcpContext();
-            return incomeService.getIncomes(month, workspaceId);
+            return incomeService.getIncomes(month, workspaceId, memberId);
         }
     );
 
     registerTool(
         server,
         "create_income",
-        "Lança uma receita neste mês. Não use para todo mês igual — isso é create_recurring com type income. Se paid=true (recebida), walletId é obrigatório e o saldo da carteira sobe. Receita não tem categoryId.",
+        "Lança uma receita neste mês. Não use para todo mês igual — isso é create_recurring com type income. Se paid=true (recebida), walletId é obrigatório e o saldo da carteira sobe. projected=true soma em receitas previstas do mês mesmo sem dueDate; dueDate marca projected se omitido. Receita não tem categoryId.",
         {
             name: z.string().trim().min(1).max(80).describe("Nome da receita. No máximo 80 caracteres"),
             amount: z.number().describe("Valor do lançamento"),
@@ -29,6 +29,7 @@ export function registerIncomeTools(server: McpServer): void {
             paid: z.boolean().optional().describe("Recebida? Se true, exige walletId"),
             walletId: z.number().int().positive().nullable().optional().describe("Carteira; obrigatória se recebida"),
             memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, usa o membro do token"),
+            projected: z.boolean().optional().describe("Prevista? Soma no previsto do mês. Padrão: true se houver dueDate"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();
@@ -50,6 +51,7 @@ export function registerIncomeTools(server: McpServer): void {
             paid: z.boolean().optional().describe("Recebida?"),
             walletId: z.number().int().positive().nullable().optional().describe("Carteira"),
             memberId: z.number().int().positive().optional().describe("Filiação no espaço. Se omitido, mantém o membro atual"),
+            projected: z.boolean().optional().describe("Prevista? Soma no previsto do mês"),
         },
         async (args) => {
             const { workspaceId } = getMcpContext();

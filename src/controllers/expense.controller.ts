@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { ExpenseService } from "../services/expense.service";
-import { idParamSchema, monthParamSchema } from "../types/Params";
+import { idParamSchema, memberIdQuerySchema, monthParamSchema } from "../types/Params";
 import { createExpenseSchema, updateExpenseSchema, updateExpensePaidStatusSchema } from "../types/Expense";
 
 export class ExpenseController {
@@ -11,8 +11,12 @@ export class ExpenseController {
         if (!parsed.success) {
             return res.status(400).json({ errors: parsed.error.flatten() });
         }
+        const query = memberIdQuerySchema.safeParse(req.query);
+        if (!query.success) {
+            return res.status(400).json({ errors: query.error.flatten() });
+        }
         const workspaceId = req.workspaceId!;
-        const expenses = await this.expensesService.getExpenses(parsed.data.month, workspaceId);
+        const expenses = await this.expensesService.getExpenses(parsed.data.month, workspaceId, query.data.memberId);
         return res.status(200).json(expenses);
     }
 
@@ -37,7 +41,10 @@ export class ExpenseController {
         if (!parsed.success) {
             return res.status(400).json({ errors: parsed.error.flatten() });
         }
-        const updatedExpense = await this.expensesService.updateExpense(parsed.data, workspaceId);
+        const scope = req.query.scope === "later" || req.query.scope === "all"
+            ? req.query.scope
+            : undefined;
+        const updatedExpense = await this.expensesService.updateExpense(parsed.data, workspaceId, scope);
         return res.status(200).json(updatedExpense);
     }
 

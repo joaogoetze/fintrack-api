@@ -53,8 +53,8 @@ export class RecurringTransactionService {
         };
     }
 
-    async getRecurringTransactions(workspaceId: number, type?: string): Promise<RecurringTransactionsResponse> {
-        const items = await this.recurringTransactionRepository.getRecurringTransactions(workspaceId, type);
+    async getRecurringTransactions(workspaceId: number, type?: string, memberId?: number): Promise<RecurringTransactionsResponse> {
+        const items = await this.recurringTransactionRepository.getRecurringTransactions(workspaceId, type, memberId);
 
         const totalIncomes = items
             .filter((t) => t.type === "income")

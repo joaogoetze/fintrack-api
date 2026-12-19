@@ -68,3 +68,10 @@ export const dateField = z
     .string()
     .date()
     .describe("Data no formato yyyy-MM-dd, ex. 2026-11-20");
+
+export const memberIdFilterField = z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("Filiação no espaço (Membro). Se omitido, lista o espaço todo. Com filtro, lançamento ou carteira sem membro some.");

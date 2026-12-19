@@ -4,14 +4,14 @@ import { RecurringTransactionRepository } from "../repository/recurringTransacti
 import { WalletRepository } from "../repository/wallet.repository";
 import { TransferRepository } from "../repository/transfer.repository";
 import { Expense, ExpenseItem, ExpensesResponse, CreateExpenseRequest, UpdateExpenseRequest, UpdateExpensePaidStatusRequest } from "../types/Expense";
-import { materializeRecurring, toListResponse } from "../utils/transactions";
+import { filterByMember, materializeRecurring, toListResponse } from "../utils/transactions";
 import { resolvePayment } from "../utils/paid";
 import { format } from "date-fns";
 import { formatDateOnly, withDateOnly } from "../utils/dates";
 import { PaymentMethod } from "../types/PaymentMethod";
 import { AppError } from "../utils/errors";
 import { assertMemberInWorkspace } from "../utils/member";
-import { clampDayInMonth, invoiceDueDate, splitInstallments } from "../utils/invoice";
+import { clampDayInMonth, installmentBaseName, installmentLabel, invoiceDueDate } from "../utils/invoice";
 
 export class ExpenseService {
     constructor(
@@ -31,7 +31,7 @@ export class ExpenseService {
         return method;
     }
 
-    async getExpenses(month: string, workspaceId: number): Promise<ExpensesResponse> {
+    async getExpenses(month: string, workspaceId: number, memberId?: number): Promise<ExpensesResponse> {
         const expenses = await this.expenseRepository.getExpenses(month, workspaceId);
         
         await materializeRecurring({
@@ -43,7 +43,9 @@ export class ExpenseService {
             create: (data) => this.createExpense(data),
             hasInstance: (id) => this.expenseRepository.hasRecurringInMonth(id, month, workspaceId),
         });
-        const { items, total, totalPaid, totalUnpaid } = toListResponse<ExpenseItem>(expenses);
+        const { items, total, totalPaid, totalUnpaid } = toListResponse<ExpenseItem>(
+            filterByMember(expenses, memberId)
+        );
         return { expenses: items, total, totalPaid, totalUnpaid };
     }
 
@@ -53,9 +55,13 @@ export class ExpenseService {
             return this.createInvoiceExpenses(data, method);
         }
 
-        const payment = method?.kind === "investment"
-            ? { date: null, paid: false, walletId: null }
-            : resolvePayment({ date: data.date, paid: data.paid, walletId: method?.walletId ?? null });
+        const isInvestment = method?.kind === "investment";
+        const sourceWalletId = isInvestment ? data.walletId ?? null : method?.walletId ?? null;
+        const destinationWalletId = isInvestment ? data.destinationWalletId ?? null : null;
+        if (isInvestment) {
+            await this.assertInvestmentWallets(sourceWalletId, destinationWalletId, data.workspaceId, Boolean(data.paid || data.date));
+        }
+        const payment = resolvePayment({ date: data.date, paid: data.paid, walletId: sourceWalletId });
         const resolvedMemberId = await assertMemberInWorkspace(data.memberId, data.workspaceId);
 
         const createdExpense = await this.expenseRepository.createExpense({
@@ -63,7 +69,8 @@ export class ExpenseService {
             name: data.name,
             date: payment.date,
             dueDate: data.dueDate || null,
-            walletId: payment.walletId,
+            walletId: isInvestment ? sourceWalletId : payment.walletId,
+            destinationWalletId,
             paymentMethodId: method?.id ?? null,
             categoryId: data.categoryId || null,
             recurringTransactionId: data.recurringTransactionId || null,
@@ -75,7 +82,17 @@ export class ExpenseService {
             installmentCount: null,
         });
 
-        if (payment.walletId && payment.paid) {
+        if (isInvestment && payment.paid && sourceWalletId && destinationWalletId) {
+            await this.createInvestmentTransfer(
+                createdExpense.id,
+                createdExpense.name,
+                data.amount,
+                payment.date,
+                sourceWalletId,
+                destinationWalletId,
+                data.workspaceId,
+            );
+        } else if (payment.walletId && payment.paid) {
             await this.walletRepository.updateWalletValue({
                 id: payment.walletId,
                 amount: data.amount,
@@ -103,7 +120,7 @@ export class ExpenseService {
         const purchasedAt = isRecurring
             ? null
             : data.purchasedAt!;
-        const amounts = splitInstallments(data.amount, count);
+        const installmentAmount = Math.round(data.amount * 100) / 100;
         let groupId: number | null = null;
         let first: Expense | null = null;
 
@@ -115,7 +132,7 @@ export class ExpenseService {
             const created = await this.expenseRepository.createExpense({
                 ...data,
                 name: label,
-                amount: amounts[index],
+                amount: installmentAmount,
                 date: null,
                 dueDate,
                 walletId: null,
@@ -150,7 +167,7 @@ export class ExpenseService {
         return clampDayInMonth(month, dueDay);
     }
 
-    async updateExpense(ex: UpdateExpenseRequest, workspaceId: number): Promise<Expense> {
+    async updateExpense(ex: UpdateExpenseRequest, workspaceId: number, scope?: string): Promise<Expense> {
         const existing = await this.expenseRepository.getExpenseById(ex.id, workspaceId);
 
         if (!existing) {
@@ -168,14 +185,26 @@ export class ExpenseService {
         const newCategoryId = ex.categoryId !== undefined ? ex.categoryId : existing.categoryId;
         const newMemberId = await assertMemberInWorkspace(ex.memberId, workspaceId);
 
+        const isInvestment = method?.kind === "investment";
+        const sourceWalletId = isInvestment
+            ? (ex.walletId !== undefined ? ex.walletId : existing.walletId)
+            : (method?.walletId ?? null);
+        const destinationWalletId = isInvestment
+            ? (ex.destinationWalletId !== undefined ? ex.destinationWalletId : existing.destinationWalletId)
+            : null;
+        const nextPaid = ex.paid ?? existing.paid;
+        if (isInvestment) {
+            await this.assertInvestmentWallets(sourceWalletId, destinationWalletId, workspaceId, Boolean(nextPaid || newDate));
+        }
+
         const payment = resolvePayment({
             date: newDate,
-            paid: ex.paid ?? existing.paid,
-            walletId: method?.walletId ?? null,
+            paid: nextPaid,
+            walletId: sourceWalletId,
         });
 
-        const linkedTransfer = existing.destinationWalletId != null;
-        if (existing.paid && existing.walletId && !linkedTransfer) {
+        const reversed = await this.transferRepository.reverseByExpense(existing.id, workspaceId);
+        if (!reversed && existing.paid && existing.walletId) {
             await this.walletRepository.updateWalletValue({
                 id: existing.walletId, 
                 amount: existing.amount, 
@@ -189,7 +218,8 @@ export class ExpenseService {
             amount: newAmount, 
             date: payment.date, 
             dueDate: newDueDate, 
-            walletId: payment.walletId,
+            walletId: isInvestment ? sourceWalletId : payment.walletId,
+            destinationWalletId,
             paymentMethodId: method?.id ?? null,
             categoryId: newCategoryId,
             paid: payment.paid,
@@ -197,13 +227,47 @@ export class ExpenseService {
             memberId: newMemberId,
         });
 
-        if (payment.paid && payment.walletId && method?.kind !== "investment") {
+        if (isInvestment && payment.paid && sourceWalletId && destinationWalletId) {
+            await this.createInvestmentTransfer(
+                existing.id,
+                newName,
+                newAmount,
+                payment.date,
+                sourceWalletId,
+                destinationWalletId,
+                workspaceId,
+            );
+        } else if (payment.paid && payment.walletId) {
             await this.walletRepository.updateWalletValue({
                 id: payment.walletId, 
                 amount: newAmount, 
                 operation: "expense" 
             });
         }
+
+        if ((scope === "later" || scope === "all") && existing.installmentGroupId && existing.installmentIndex != null) {
+            const fromIndex = scope === "all" ? 1 : existing.installmentIndex;
+            const rows = await this.expenseRepository.listFromInstallment(
+                existing.installmentGroupId,
+                fromIndex,
+                workspaceId,
+            );
+            const count = existing.installmentCount ?? rows.length;
+            const base = installmentBaseName(newName);
+            for (const row of rows) {
+                if (row.id === existing.id) continue;
+                const index = row.installmentIndex ?? 1;
+                await this.expenseRepository.patchInstallmentShared({
+                    id: row.id,
+                    name: installmentLabel(base, index, count),
+                    amount: newAmount,
+                    categoryId: newCategoryId ?? null,
+                    memberId: newMemberId,
+                    paymentMethodId: method?.id ?? null,
+                });
+            }
+        }
+
         return withDateOnly(updatedExpense);
     }
 
@@ -335,12 +399,15 @@ export class ExpenseService {
         if (paid) {
             const methodId = paymentMethodId ?? existing.paymentMethodId;
             const method = await this.loadMethod(methodId, workspaceId);
-            if (!method || method.walletId == null) {
+            if (!method) {
+                throw new AppError(400, "Método de pagamento é obrigatório ao marcar como pago");
+            }
+            if (method.kind !== "investment" && method.walletId == null) {
                 throw new AppError(400, "Método de pagamento é obrigatório ao marcar como pago");
             }
 
             const cycleDue = formatDateOnly(existing.dueDate);
-            if (settleInvoice && method.kind === "invoice" && existing.paymentMethodId && cycleDue) {
+            if (settleInvoice && method.kind === "invoice" && method.walletId != null && existing.paymentMethodId && cycleDue) {
                 const unpaid = await this.expenseRepository.listUnpaidInvoiceCycle(
                     existing.paymentMethodId,
                     cycleDue,
@@ -362,24 +429,19 @@ export class ExpenseService {
             }
 
             if (method.kind === "investment") {
-                const sourceWalletId = data.sourceWalletId;
-                const destinationWalletId = data.destinationWalletId;
-                if (!sourceWalletId || !destinationWalletId) {
-                    throw new AppError(400, "Informe a carteira de origem e a de destino");
-                }
-                if (sourceWalletId === destinationWalletId) {
-                    throw new AppError(400, "A carteira de destino deve ser diferente da origem");
-                }
+                const sourceWalletId = data.sourceWalletId ?? existing.walletId;
+                const destinationWalletId = data.destinationWalletId ?? existing.destinationWalletId;
+                await this.assertInvestmentWallets(sourceWalletId, destinationWalletId, workspaceId, true);
                 const payDate = date ?? format(new Date(), "yyyy-MM-dd");
-                await this.transferRepository.createTransfer({
-                    sourceWalletId,
-                    destinationWalletId,
-                    amount: existing.amount,
-                    date: payDate,
-                    description: existing.name,
+                await this.createInvestmentTransfer(
+                    existing.id,
+                    existing.name,
+                    existing.amount,
+                    payDate,
+                    sourceWalletId!,
+                    destinationWalletId!,
                     workspaceId,
-                    expenseId: existing.id,
-                });
+                );
                 return withDateOnly(await this.expenseRepository.updatePaidStatus(
                     existing.id,
                     true,
@@ -392,6 +454,9 @@ export class ExpenseService {
                 ));
             }
 
+            if (method.walletId == null) {
+                throw new AppError(400, "Método de pagamento é obrigatório ao marcar como pago");
+            }
             return withDateOnly(await this.markExpensePaid(
                 existing,
                 method.id,
@@ -411,14 +476,54 @@ export class ExpenseService {
                 operation: "income" 
             });
         }
+        const keepInvestmentWallets = reversed || existing.destinationWalletId != null;
         return withDateOnly(await this.expenseRepository.updatePaidStatus(
             id,
             false,
-            null,
+            keepInvestmentWallets ? existing.walletId : null,
             null,
             existing.paymentMethodId ?? null,
-            null,
+            keepInvestmentWallets ? existing.destinationWalletId ?? null : null,
         ));
+    }
+
+    private async assertInvestmentWallets(
+        sourceWalletId: number | null | undefined,
+        destinationWalletId: number | null | undefined,
+        workspaceId: number,
+        required: boolean,
+    ): Promise<void> {
+        if (!sourceWalletId && !destinationWalletId && !required) return;
+        if (!sourceWalletId || !destinationWalletId) {
+            throw new AppError(400, "Informe a carteira de origem e a de destino");
+        }
+        if (sourceWalletId === destinationWalletId) {
+            throw new AppError(400, "A carteira de destino deve ser diferente da origem");
+        }
+        const wallets = await this.walletRepository.getWallets(workspaceId);
+        if (!wallets.some((wallet) => wallet.id === sourceWalletId) || !wallets.some((wallet) => wallet.id === destinationWalletId)) {
+            throw new AppError(400, "Carteira não encontrada");
+        }
+    }
+
+    private async createInvestmentTransfer(
+        expenseId: number,
+        name: string,
+        amount: number,
+        date: string | null,
+        sourceWalletId: number,
+        destinationWalletId: number,
+        workspaceId: number,
+    ): Promise<void> {
+        await this.transferRepository.createTransfer({
+            sourceWalletId,
+            destinationWalletId,
+            amount,
+            date: date ?? format(new Date(), "yyyy-MM-dd"),
+            description: name,
+            workspaceId,
+            expenseId,
+        });
     }
 
     private async markExpensePaid(

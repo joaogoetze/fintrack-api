@@ -16,7 +16,11 @@ export class RecurringTransactionController {
         if (!parsed.success) {
             return res.status(400).json({ errors: parsed.error.flatten() });
         }
-        const result = await this.recurringTransactionService.getRecurringTransactions(workspaceId, parsed.data.type);
+        const result = await this.recurringTransactionService.getRecurringTransactions(
+            workspaceId,
+            parsed.data.type,
+            parsed.data.memberId
+        );
         return res.status(200).json(result);
     };
 

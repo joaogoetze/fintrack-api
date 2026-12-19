@@ -21,6 +21,14 @@ type ExistingTx = {
     recurringTransactionId?: number | null;
 };
 
+export function filterByMember<T extends { memberId?: number | null }>(
+    items: T[],
+    memberId?: number
+): T[] {
+    if (memberId == null) return items;
+    return items.filter((item) => item.memberId === memberId);
+}
+
 /**
  * Materializa as transações recorrentes do mês: cria incomes/expenses
  * a partir das recorrentes sem vínculo, ajustando o dueDate para o
