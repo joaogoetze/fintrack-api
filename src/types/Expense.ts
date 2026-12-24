@@ -32,6 +32,7 @@ const expenseItemSchema = expenseSchema
         paymentMethodName: z.string().nullable().optional(),
         paymentMethodKind: z.enum(["immediate", "invoice", "investment"]).nullable().optional(),
         paymentMethodWalletId: z.number().nullable().optional(),
+        paymentMethodWalletName: z.string().nullable().optional(),
         destinationWalletId: z.number().nullable().optional(),
         destinationWalletName: z.string().nullable().optional(),
         destinationWalletDeleted: z.boolean().optional(),

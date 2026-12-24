@@ -22,6 +22,8 @@ function mapItem(row: Record<string, any>): RecurringTransactionItem {
         categoryDeleted: Boolean(row.category_deleted ?? row.categoryDeleted),
         paymentMethodId: row.payment_method_id ?? row.paymentMethodId ?? null,
         paymentMethodName: row.payment_method_name ?? row.paymentMethodName ?? null,
+        paymentMethodKind: row.payment_method_kind ?? row.paymentMethodKind ?? null,
+        paymentMethodWalletName: row.payment_method_wallet_name ?? row.paymentMethodWalletName ?? null,
         walletId: row.wallet_id ?? row.walletId ?? null,
         walletName: row.wallet_name ?? row.walletName ?? null,
         walletDeleted: Boolean(row.wallet_deleted ?? row.walletDeleted),
@@ -65,10 +67,12 @@ export class RecurringTransactionRepository {
     async getRecurringTransactions(workspaceId: number, type?: string, memberId?: number): Promise<RecurringTransactionItem[]> {
         let query = `
             SELECT rt.*, c.name as category_name, (c.deleted_at IS NOT NULL) as category_deleted,
-                pm.name as payment_method_name, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted
+                pm.name as payment_method_name, pm.kind as payment_method_kind,
+                pmw.name as payment_method_wallet_name, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted
             FROM recurring_transactions rt
             LEFT JOIN categories c ON rt.category_id = c.id
             LEFT JOIN payment_methods pm ON rt.payment_method_id = pm.id
+            LEFT JOIN wallets pmw ON pm.wallet_id = pmw.id
             LEFT JOIN wallets w ON rt.wallet_id = w.id
             WHERE rt.workspace_id = $1
             AND rt.deleted_at IS NULL

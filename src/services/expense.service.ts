@@ -167,6 +167,28 @@ export class ExpenseService {
         return clampDayInMonth(month, dueDay);
     }
 
+    private dueDateForInvoiceMethod(
+        row: Pick<Expense, "purchasedAt" | "dueDate" | "installmentIndex" | "recurringTransactionId">,
+        method: PaymentMethod,
+    ): string {
+        if (method.closingDay == null || method.dueDay == null) {
+            throw new AppError(400, "Método de fatura sem dia de fechamento ou vencimento");
+        }
+        if (row.recurringTransactionId) {
+            return this.recurringInvoiceDue(formatDateOnly(row.dueDate), method.dueDay);
+        }
+        const purchasedAt = formatDateOnly(row.purchasedAt);
+        if (purchasedAt) {
+            const offset = Math.max(0, (row.installmentIndex ?? 1) - 1);
+            return invoiceDueDate(purchasedAt, method.closingDay, method.dueDay, offset);
+        }
+        const currentDue = formatDateOnly(row.dueDate);
+        if (currentDue) {
+            return clampDayInMonth(currentDue.slice(0, 7), method.dueDay);
+        }
+        throw new AppError(400, "Data da compra é obrigatória para despesa no crédito");
+    }
+
     async updateExpense(ex: UpdateExpenseRequest, workspaceId: number, scope?: string): Promise<Expense> {
         const existing = await this.expenseRepository.getExpenseById(ex.id, workspaceId);
 
@@ -179,9 +201,11 @@ export class ExpenseService {
         const newDate = ex.paid === false
             ? null
             : formatDateOnly(ex.date !== undefined ? ex.date : existing.date);
-        const newDueDate = formatDateOnly(ex.dueDate !== undefined ? ex.dueDate : existing.dueDate);
         const nextMethodId = ex.paymentMethodId !== undefined ? ex.paymentMethodId : existing.paymentMethodId;
         const method = await this.loadMethod(nextMethodId, workspaceId);
+        const newDueDate = method?.kind === "invoice"
+            ? this.dueDateForInvoiceMethod(existing, method)
+            : formatDateOnly(ex.dueDate !== undefined ? ex.dueDate : existing.dueDate);
         const newCategoryId = ex.categoryId !== undefined ? ex.categoryId : existing.categoryId;
         const newMemberId = await assertMemberInWorkspace(ex.memberId, workspaceId);
 
@@ -264,6 +288,9 @@ export class ExpenseService {
                     categoryId: newCategoryId ?? null,
                     memberId: newMemberId,
                     paymentMethodId: method?.id ?? null,
+                    dueDate: method?.kind === "invoice"
+                        ? this.dueDateForInvoiceMethod(row, method)
+                        : formatDateOnly(row.dueDate),
                 });
             }
         }

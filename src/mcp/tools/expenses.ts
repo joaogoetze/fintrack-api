@@ -45,7 +45,7 @@ export function registerExpenseTools(server: McpServer): void {
     registerTool(
         server,
         "update_expense",
-        "Altera uma despesa já lançada. Para só pagar/desfazer pagamento use set_expense_paid. Pago no imediato continua exigindo método de pagamento; a carteira sai do método. Em parcela, scope later replica categoria, membro, método, valor e nome nesta e nas próximas; all em todas do grupo. Não replica data de pagamento, pago nem vencimento.",
+        "Altera uma despesa já lançada. Para só pagar/desfazer pagamento use set_expense_paid. Pago no imediato continua exigindo método de pagamento; a carteira sai do método. Em fatura, o vencimento sai do ciclo do método (fecha/vence); trocar o cartão recalcula o vencimento para a parcela entrar na fatura certa. Em parcela, scope later replica categoria, membro, método, valor, nome e o vencimento do ciclo nesta e nas próximas; all em todas do grupo. Não replica data de pagamento nem pago.",
         {
             id: z.number().int().positive().describe("ID da despesa"),
             name: z.string().trim().min(1).max(80).optional().describe("Nome. No máximo 80 caracteres"),

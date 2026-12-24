@@ -9,12 +9,13 @@ export class ExpenseRepository {
             SELECT e.*, w.name as wallet_name, (w.deleted_at IS NOT NULL) as wallet_deleted,
                 c.name as category_name, (c.deleted_at IS NOT NULL) as category_deleted,
                 pm.name as payment_method_name, pm.kind as payment_method_kind,
-                pm.wallet_id as payment_method_wallet_id,
+                pm.wallet_id as payment_method_wallet_id, pmw.name as payment_method_wallet_name,
                 dw.name as destination_wallet_name, (dw.deleted_at IS NOT NULL) as destination_wallet_deleted
             FROM expenses e
             LEFT JOIN wallets w ON e.wallet_id = w.id
             LEFT JOIN categories c ON e.category_id = c.id
             LEFT JOIN payment_methods pm ON e.payment_method_id = pm.id
+            LEFT JOIN wallets pmw ON pm.wallet_id = pmw.id
             LEFT JOIN wallets dw ON e.destination_wallet_id = dw.id
             WHERE e.workspace_id = $1
             AND e.deleted_at IS NULL
@@ -110,12 +111,13 @@ export class ExpenseRepository {
         categoryId: number | null;
         memberId: number | null;
         paymentMethodId: number | null;
+        dueDate: string | null;
     }): Promise<void> {
         await pool.query(`
             UPDATE expenses
-            SET name = $1, amount = $2, category_id = $3, member_id = $4, payment_method_id = $5
-            WHERE id = $6
-            `, [data.name, data.amount, data.categoryId, data.memberId, data.paymentMethodId, data.id]
+            SET name = $1, amount = $2, category_id = $3, member_id = $4, payment_method_id = $5, due_date = $6
+            WHERE id = $7
+            `, [data.name, data.amount, data.categoryId, data.memberId, data.paymentMethodId, data.dueDate, data.id]
         );
     }
 

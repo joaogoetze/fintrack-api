@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+const walletMethodSchema = z.object({
+    id: z.number(),
+    kind: z.enum(["immediate", "invoice"]),
+    closingDay: z.number().int().min(1).max(31).nullable().optional(),
+    dueDay: z.number().int().min(1).max(31).nullable().optional(),
+});
+
 const walletSchema = z.object({
     id: z.number(),
     name: z.string(),
@@ -7,6 +14,7 @@ const walletSchema = z.object({
     deletedAt: z.coerce.date().nullable(),
     workspaceId: z.coerce.number(),
     memberId: z.number().nullable(),
+    methods: z.array(walletMethodSchema).optional(),
 });
 
 const walletsResponseSchema = z.object({
@@ -45,7 +53,10 @@ export const updateWalletSchema = walletSchema
         balance: true,
         memberId: true,
     })
-    .extend({ name: nameLimit });
+    .extend({
+        name: nameLimit,
+        methods: z.array(walletCreateMethodSchema).optional(),
+    });
 
 export const updateWalletValueSchema = z.object({
     id: z.number(),

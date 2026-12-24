@@ -15,6 +15,8 @@ const recurringTransactionSchema = z.object({
     categoryDeleted: z.boolean().optional(),
     paymentMethodId: z.number().nullable().optional(),
     paymentMethodName: z.string().nullable().optional(),
+    paymentMethodKind: z.enum(["immediate", "invoice", "investment"]).nullable().optional(),
+    paymentMethodWalletName: z.string().nullable().optional(),
     walletId: z.number().nullable().optional(),
     walletName: z.string().nullable().optional(),
     walletDeleted: z.boolean().optional(),
@@ -35,6 +37,8 @@ export const recurringTransactionItemSchema = z.object({
     categoryDeleted: z.boolean().optional(),
     paymentMethodId: z.number().nullable().optional(),
     paymentMethodName: z.string().nullable().optional(),
+    paymentMethodKind: z.enum(["immediate", "invoice", "investment"]).nullable().optional(),
+    paymentMethodWalletName: z.string().nullable().optional(),
     walletId: z.number().nullable().optional(),
     walletName: z.string().nullable().optional(),
     walletDeleted: z.boolean().optional(),
@@ -47,12 +51,12 @@ export const getRecurringTransactionsQuerySchema = z.object({
 });
 
 export const createRecurringTransactionSchema = recurringTransactionSchema
-    .omit({ id: true, categoryName: true, categoryDeleted: true, paymentMethodName: true, walletName: true, walletDeleted: true, deletedAt: true })
+    .omit({ id: true, categoryName: true, categoryDeleted: true, paymentMethodName: true, paymentMethodKind: true, paymentMethodWalletName: true, walletName: true, walletDeleted: true, deletedAt: true })
     .partial({ dueDate: true, categoryId: true, paymentMethodId: true, walletId: true })
     .extend({ name: nameLimit });
 
 export const updateRecurringTransactionSchema = recurringTransactionSchema
-    .omit({ type: true, categoryName: true, categoryDeleted: true, paymentMethodName: true, walletName: true, walletDeleted: true, deletedAt: true })
+    .omit({ type: true, categoryName: true, categoryDeleted: true, paymentMethodName: true, paymentMethodKind: true, paymentMethodWalletName: true, walletName: true, walletDeleted: true, deletedAt: true })
     .partial({ workspaceId: true, categoryId: true, paymentMethodId: true, walletId: true, dueDate: true, startDate: true })
     .extend({ name: nameLimit });
 

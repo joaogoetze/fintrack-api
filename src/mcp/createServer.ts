@@ -7,7 +7,7 @@ Formatos: mês yyyy-MM; data só-dia yyyy-MM-dd. amount é valor de lançamento;
 
 Vocabulário:
 - Categoria classifica despesa. Estimativa mensal (estimatedAmount na categoria) é o padrão. Estimativa deste mês é o teto do mês (set_month_estimate). O padrão vale só para meses que ainda não têm linha. Vazio no teto do mês grava sem teto e a abertura não recria a linha. Não é despesa e não mexe em carteira. No resumo, estimatedAmount/cap é o teto do mês. Restante = max(0, teto − gasto), pago ou não, com instância de recorrente classificada.
-- Método de pagamento: immediate e invoice ligam a uma carteira. immediate debita ao pagar. invoice é fatura: a compra não mexe no saldo. investment não tem carteira no método; origem e destino ficam na despesa (walletId e destinationWalletId). Conta no mês e ao pagar gera transferência.
+- Método de pagamento: immediate e invoice ligam a uma carteira e só se criam ou removem em create_wallet / update_wallet (methods). O rótulo é o tipo e a carteira, sem nome próprio. immediate debita ao pagar. invoice é fatura: a compra não mexe no saldo. Investimento é único no espaço, não se cadastra, sempre aparece em list_payment_methods; origem e destino ficam na despesa (walletId e destinationWalletId). Conta no mês e ao pagar gera transferência.
 - Não use "reserva" para planejamento de categoria. "Reserva de emergência" só como exemplo de transferência entre carteiras.
 - Vencimentos são lançamentos com data de vencimento no mês, não estimativas.
 - Recorrentes na aba Recorrentes são templates. A partir de é o mês no dia 1. Instâncias nascem ao abrir/listar o mês e herdam método (despesa) ou carteira (receita).

@@ -23,20 +23,22 @@ const paymentMethodsResponseSchema = z.object({
 
 export const createPaymentMethodSchema = paymentMethodSchema
     .pick({
-        name: true,
         walletId: true,
         workspaceId: true,
         kind: true,
         closingDay: true,
         dueDay: true,
     })
-    .partial({ walletId: true, kind: true, closingDay: true, dueDay: true })
-    .extend({ name: nameLimit })
+    .partial({ kind: true, closingDay: true, dueDay: true })
+    .extend({
+        name: nameLimit.optional(),
+        kind: z.enum(["immediate", "invoice"]).optional(),
+    })
     .superRefine((value, ctx) => {
         if (value.kind === "invoice" && (value.closingDay == null || value.dueDay == null)) {
             ctx.addIssue({ code: "custom", message: "Informe o dia de fechamento e o dia de vencimento", path: ["closingDay"] });
         }
-        if (value.kind !== "investment" && value.walletId == null) {
+        if (value.walletId == null) {
             ctx.addIssue({ code: "custom", message: "Selecione uma carteira", path: ["walletId"] });
         }
     });
@@ -44,13 +46,10 @@ export const createPaymentMethodSchema = paymentMethodSchema
 export const updatePaymentMethodSchema = paymentMethodSchema
     .pick({
         id: true,
-        name: true,
-        kind: true,
         closingDay: true,
         dueDay: true,
     })
-    .partial({ kind: true, closingDay: true, dueDay: true })
-    .extend({ name: nameLimit });
+    .partial({ closingDay: true, dueDay: true });
 
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
 export type PaymentMethodsResponse = z.infer<typeof paymentMethodsResponseSchema>;
