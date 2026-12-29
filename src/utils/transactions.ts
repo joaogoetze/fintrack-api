@@ -105,6 +105,7 @@ export function toListResponse<T>(rows: Record<string, any>[]): { items: T[]; to
         paymentMethodName: row.paymentMethodName ?? null,
         paymentMethodKind: row.paymentMethodKind ?? null,
         paymentMethodWalletId: row.paymentMethodWalletId ?? null,
+        paymentMethodWalletName: row.paymentMethodWalletName ?? null,
         recurringTransactionId: row.recurringTransactionId,
         dueDate: formatDateOnly(row.dueDate),
         purchasedAt: formatDateOnly(row.purchasedAt),

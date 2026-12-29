@@ -174,6 +174,7 @@ export class DashboardRepository {
                 FROM expenses ex
                 WHERE ex.workspace_id = $2
                 AND ex.deleted_at IS NULL
+                AND ex.paid = true
                 AND COALESCE(ex.due_date, ex.date, ex.created_at::date, now()::date) >= $1::date
                 AND COALESCE(ex.due_date, ex.date, ex.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 ${andMember("ex")}

@@ -77,7 +77,7 @@ export function registerCategoryTools(server: McpServer): void {
     registerTool(
         server,
         "set_month_estimate",
-        "Grava o teto da categoria neste mês (Estimativa deste mês). Não é despesa e não mexe em carteira. Não altera o padrão da categoria. amount vazio ou null grava o mês sem teto; a abertura não recria a linha. Restante no mês = max(0, teto − gasto), pago ou não, com instância de recorrente classificada.",
+        "Grava o teto da categoria neste mês (Estimativa deste mês). Não é despesa e não mexe em carteira. Não altera o padrão da categoria. amount vazio ou null grava o mês sem teto; a abertura não recria a linha. Restante no mês = max(0, teto − gasto pago). Lançamento a pagar não entra.",
         {
             categoryId: z.number().int().positive().describe("ID da categoria"),
             month: monthField,
