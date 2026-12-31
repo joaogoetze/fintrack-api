@@ -15,6 +15,8 @@ const incomeSchema = z.object({
     projected: z.boolean().optional(),
     workspaceId: z.coerce.number(),
     memberId: z.number().nullable(),
+    monthStart: z.string().date().nullable().optional(),
+    createdAt: z.coerce.date().nullable().optional(),
     deletedAt: z.coerce.date().nullable(),
 });
 
@@ -35,7 +37,8 @@ const incomesResponseSchema = z.object({
 export const createIncomeSchema = incomeSchema
     .omit({ 
         id: true, 
-        deletedAt: true 
+        deletedAt: true,
+        createdAt: true,
     })
     .partial({
         date: true,
@@ -44,14 +47,16 @@ export const createIncomeSchema = incomeSchema
         walletId: true,
         paymentMethodId: true,
         projected: true,
+        monthStart: true,
     })
     .extend({
         name: nameLimit,
-        paid: z.boolean().optional()
+        paid: z.boolean().optional(),
+        month: z.string().regex(/^\d{4}-\d{2}$/, "Mês inválido, use yyyy-MM").optional(),
     });
 
 export const updateIncomeSchema = incomeSchema
-    .omit({ deletedAt: true })
+    .omit({ deletedAt: true, createdAt: true })
     .partial({
         name: true,
         amount: true,
@@ -63,10 +68,12 @@ export const updateIncomeSchema = incomeSchema
         workspaceId: true,
         paid: true,
         projected: true,
+        monthStart: true,
     })
     .extend({
         id: z.number(),
         name: nameLimit.optional(),
+        month: z.string().regex(/^\d{4}-\d{2}$/, "Mês inválido, use yyyy-MM").optional(),
     });
 
 

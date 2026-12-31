@@ -1,9 +1,9 @@
 export type PaymentMethodKind = "immediate" | "invoice" | "investment";
 
-export function paymentMethodKindLabel(kind: PaymentMethodKind | null | undefined): string {
-    if (kind === "invoice") return "Fatura";
+function paymentMethodKindLabel(kind: PaymentMethodKind | null | undefined): string {
+    if (kind === "invoice") return "Crédito";
     if (kind === "investment") return "Investimento";
-    return "Imediato";
+    return "Débito/Pix";
 }
 
 export function derivedPaymentMethodName(

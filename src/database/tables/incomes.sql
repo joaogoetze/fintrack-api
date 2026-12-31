@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS public.incomes
     workspace_id integer,
     member_id integer,
     payment_method_id integer,
+    month_start date,
     CONSTRAINT incomes_pkey PRIMARY KEY (id)
 );
 

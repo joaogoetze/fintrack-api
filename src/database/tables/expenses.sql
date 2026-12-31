@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS public.expenses
     installment_index integer,
     installment_count integer,
     destination_wallet_id integer,
+    month_start date,
     CONSTRAINT expenses_pkey PRIMARY KEY (id)
 );
 

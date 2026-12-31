@@ -19,8 +19,8 @@ export class ExpenseRepository {
             LEFT JOIN wallets dw ON e.destination_wallet_id = dw.id
             WHERE e.workspace_id = $1
             AND e.deleted_at IS NULL
-            AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) >= $2::date
-            AND COALESCE(e.due_date, e.date, e.created_at::date, now()::date) < ($2::date + INTERVAL '1 month')
+            AND COALESCE(e.due_date, e.date, e.month_start, e.created_at::date, now()::date) >= $2::date
+            AND COALESCE(e.due_date, e.date, e.month_start, e.created_at::date, now()::date) < ($2::date + INTERVAL '1 month')
             ORDER BY e.paid ASC,
                 CASE WHEN e.paid THEN NULL ELSE e.due_date END ASC NULLS LAST,
                 CASE WHEN e.paid THEN e.date ELSE NULL END DESC NULLS LAST
@@ -45,8 +45,8 @@ export class ExpenseRepository {
     async createExpense(data: CreateExpenseRequest): Promise<Expense> {
         const { rows } = await pool.query(`
             INSERT INTO expenses
-            (name, amount, date, due_date, wallet_id, category_id, recurring_transaction_id, paid, workspace_id, member_id, payment_method_id, purchased_at, installment_group_id, installment_index, installment_count, destination_wallet_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+            (name, amount, date, due_date, wallet_id, category_id, recurring_transaction_id, paid, workspace_id, member_id, payment_method_id, purchased_at, installment_group_id, installment_index, installment_count, destination_wallet_id, month_start)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
             RETURNING *
             `, [
                 data.name, 
@@ -65,6 +65,7 @@ export class ExpenseRepository {
                 data.installmentIndex ?? null,
                 data.installmentCount ?? null,
                 data.destinationWalletId ?? null,
+                data.monthStart ?? null,
             ]
         );
         return toCamel(rows[0]);
@@ -124,10 +125,10 @@ export class ExpenseRepository {
     async updateExpense(data: UpdateExpenseRequest): Promise<Expense> {
         const { rows } = await pool.query(`
             UPDATE expenses
-            SET name = $1, amount = $2, date = $3, due_date = $4, wallet_id = $5, category_id = $6, paid = $7, member_id = $8, payment_method_id = $9, destination_wallet_id = $10
-            WHERE id = $11
+            SET name = $1, amount = $2, date = $3, due_date = $4, wallet_id = $5, category_id = $6, paid = $7, member_id = $8, payment_method_id = $9, destination_wallet_id = $10, purchased_at = $11, month_start = $12
+            WHERE id = $13
             RETURNING *
-            `, [data.name, data.amount, data.date || null, data.dueDate || null, data.walletId || null, data.categoryId || null, data.paid ?? false, data.memberId ?? null, data.paymentMethodId ?? null, data.destinationWalletId ?? null, data.id]
+            `, [data.name, data.amount, data.date || null, data.dueDate || null, data.walletId || null, data.categoryId || null, data.paid ?? false, data.memberId ?? null, data.paymentMethodId ?? null, data.destinationWalletId ?? null, data.purchasedAt ?? null, data.monthStart ?? null, data.id]
         );
         return toCamel(rows[0]);
     }
@@ -187,14 +188,17 @@ export class ExpenseRepository {
         destinationWalletId: number | null = null,
         categoryId: number | null = null,
         setCategory = false,
+        monthStart: string | null = null,
+        setMonthStart = false,
     ): Promise<Expense> {
         const { rows } = await pool.query(`
             UPDATE expenses
             SET paid = $1, wallet_id = $2, date = $3, payment_method_id = $4, destination_wallet_id = $5,
-                category_id = CASE WHEN $8 THEN $7 ELSE category_id END
+                category_id = CASE WHEN $8 THEN $7 ELSE category_id END,
+                month_start = CASE WHEN $9 THEN $10 ELSE month_start END
             WHERE id = $6
             RETURNING *
-            `, [paid, walletId, date, paymentMethodId, destinationWalletId, id, categoryId, setCategory]
+            `, [paid, walletId, date, paymentMethodId, destinationWalletId, id, categoryId, setCategory, setMonthStart, monthStart]
         );
         return toCamel(rows[0]);
     }

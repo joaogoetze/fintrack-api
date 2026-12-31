@@ -6,7 +6,6 @@ export const transferSchema = z.object({
     destinationWalletId: z.coerce.number().int().positive("Carteira de destino é obrigatória"),
     amount: z.coerce.number().positive("Valor deve ser positivo"),
     date: z.string().date("Data inválida"),
-    description: z.string().nullable().optional(),
     workspaceId: z.coerce.number(),
     expenseId: z.number().nullable().optional(),
     createdAt: z.coerce.date().optional(),

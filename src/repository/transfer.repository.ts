@@ -41,15 +41,14 @@ export class TransferRepository {
 
             const { rows } = await client.query(
                 `INSERT INTO transfers 
-                 (source_wallet_id, destination_wallet_id, amount, date, description, workspace_id, expense_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7)
+                 (source_wallet_id, destination_wallet_id, amount, date, workspace_id, expense_id)
+                 VALUES ($1, $2, $3, $4, $5, $6)
                  RETURNING *`,
                 [
                     data.sourceWalletId,
                     data.destinationWalletId,
                     data.amount,
                     data.date,
-                    data.description || null,
                     data.workspaceId,
                     data.expenseId ?? null,
                 ]
@@ -98,6 +97,42 @@ export class TransferRepository {
             );
             await client.query("COMMIT");
             return true;
+        } catch (error) {
+            await client.query("ROLLBACK");
+            throw error;
+        } finally {
+            client.release();
+        }
+    }
+
+    async reverseTransfer(id: number, workspaceId: number): Promise<void> {
+        const client = await pool.connect();
+        try {
+            await client.query("BEGIN");
+            const { rows } = await client.query(
+                `SELECT * FROM transfers WHERE id = $1 AND workspace_id = $2`,
+                [id, workspaceId],
+            );
+            const transfer = rows[0];
+            if (!transfer) {
+                throw new AppError(404, "Transferência não encontrada");
+            }
+            if (transfer.expense_id != null) {
+                throw new AppError(400, "Transferência de investimento não pode ser desfeita por aqui");
+            }
+            await client.query(
+                `UPDATE wallets SET balance = balance + $1 WHERE id = $2 AND workspace_id = $3`,
+                [transfer.amount, transfer.source_wallet_id, workspaceId],
+            );
+            await client.query(
+                `UPDATE wallets SET balance = balance - $1 WHERE id = $2 AND workspace_id = $3`,
+                [transfer.amount, transfer.destination_wallet_id, workspaceId],
+            );
+            await client.query(
+                `DELETE FROM transfers WHERE id = $1 AND workspace_id = $2`,
+                [id, workspaceId],
+            );
+            await client.query("COMMIT");
         } catch (error) {
             await client.query("ROLLBACK");
             throw error;

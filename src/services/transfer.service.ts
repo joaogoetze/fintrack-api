@@ -7,5 +7,9 @@ export class TransferService {
     async createTransfer(data: CreateTransferRequest): Promise<Transfer> {
         return this.transferRepository.createTransfer(data);
     }
+
+    async reverseTransfer(id: number, workspaceId: number): Promise<void> {
+        return this.transferRepository.reverseTransfer(id, workspaceId);
+    }
 }
 

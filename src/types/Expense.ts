@@ -20,6 +20,8 @@ const expenseSchema = z.object({
     installmentCount: z.number().int().min(1).max(48).nullable().optional(),
     destinationWalletId: z.number().nullable().optional(),
     memberId: z.number().nullable(),
+    monthStart: z.string().date().nullable().optional(),
+    createdAt: z.coerce.date().nullable().optional(),
     deletedAt: z.coerce.date().nullable(),
 });
 
@@ -48,7 +50,8 @@ const expensesResponseSchema = z.object({
 export const createExpenseSchema = expenseSchema
     .omit({ 
         id: true, 
-        deletedAt: true 
+        deletedAt: true,
+        createdAt: true,
     })
     .partial({
         date: true,
@@ -60,14 +63,16 @@ export const createExpenseSchema = expenseSchema
         purchasedAt: true,
         installmentCount: true,
         destinationWalletId: true,
+        monthStart: true,
     })
     .extend({
         name: nameLimit,
-        paid: z.boolean().optional()
+        paid: z.boolean().optional(),
+        month: z.string().regex(/^\d{4}-\d{2}$/, "Mês inválido, use yyyy-MM").optional(),
     });
 
 export const updateExpenseSchema = expenseSchema
-    .omit({ deletedAt: true })
+    .omit({ deletedAt: true, createdAt: true })
     .partial({
         name: true,
         amount: true,
@@ -80,10 +85,12 @@ export const updateExpenseSchema = expenseSchema
         workspaceId: true,
         paid: true,
         destinationWalletId: true,
+        monthStart: true,
     })
     .extend({
         id: z.number(),
         name: nameLimit.optional(),
+        month: z.string().regex(/^\d{4}-\d{2}$/, "Mês inválido, use yyyy-MM").optional(),
     });
 
 

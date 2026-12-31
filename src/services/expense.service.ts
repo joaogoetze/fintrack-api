@@ -10,6 +10,7 @@ import { format } from "date-fns";
 import { formatDateOnly, withDateOnly } from "../utils/dates";
 import { PaymentMethod } from "../types/PaymentMethod";
 import { AppError } from "../utils/errors";
+import { listedMonthStart, preservedMonthStart } from "../utils/listedMonth";
 import { assertMemberInWorkspace } from "../utils/member";
 import { clampDayInMonth, installmentBaseName, installmentLabel, invoiceDueDate } from "../utils/invoice";
 
@@ -80,12 +81,12 @@ export class ExpenseService {
             installmentGroupId: null,
             installmentIndex: null,
             installmentCount: null,
+            monthStart: listedMonthStart(data.dueDate || null, payment.date, data.month),
         });
 
         if (isInvestment && payment.paid && sourceWalletId && destinationWalletId) {
             await this.createInvestmentTransfer(
                 createdExpense.id,
-                createdExpense.name,
                 data.amount,
                 payment.date,
                 sourceWalletId,
@@ -198,14 +199,34 @@ export class ExpenseService {
 
         const newName = ex.name ?? existing.name;
         const newAmount = ex.amount ?? existing.amount;
-        const newDate = ex.paid === false
-            ? null
-            : formatDateOnly(ex.date !== undefined ? ex.date : existing.date);
         const nextMethodId = ex.paymentMethodId !== undefined ? ex.paymentMethodId : existing.paymentMethodId;
         const method = await this.loadMethod(nextMethodId, workspaceId);
-        const newDueDate = method?.kind === "invoice"
-            ? this.dueDateForInvoiceMethod(existing, method)
+        const existingMethod = existing.paymentMethodId
+            ? await this.paymentMethodRepository.getById(existing.paymentMethodId, workspaceId)
+            : undefined;
+        const becomingInvoice = method?.kind === "invoice";
+        const wasInvoice = existingMethod?.kind === "invoice";
+        const convertingToInvoice = becomingInvoice && !wasInvoice;
+        const purchasedAt = becomingInvoice
+            ? formatDateOnly(
+                ex.purchasedAt !== undefined && ex.purchasedAt !== null
+                    ? ex.purchasedAt
+                    : (existing.purchasedAt ?? (convertingToInvoice ? (ex.date ?? existing.date) : null)),
+            )
+            : null;
+        const newDueDate = becomingInvoice
+            ? this.dueDateForInvoiceMethod({
+                purchasedAt,
+                dueDate: existing.dueDate,
+                installmentIndex: existing.installmentIndex,
+                recurringTransactionId: existing.recurringTransactionId,
+            }, method)
             : formatDateOnly(ex.dueDate !== undefined ? ex.dueDate : existing.dueDate);
+        const newDate = convertingToInvoice
+            ? null
+            : ex.paid === false
+                ? null
+                : formatDateOnly(ex.date !== undefined ? ex.date : existing.date);
         const newCategoryId = ex.categoryId !== undefined ? ex.categoryId : existing.categoryId;
         const newMemberId = await assertMemberInWorkspace(ex.memberId, workspaceId);
 
@@ -216,7 +237,7 @@ export class ExpenseService {
         const destinationWalletId = isInvestment
             ? (ex.destinationWalletId !== undefined ? ex.destinationWalletId : existing.destinationWalletId)
             : null;
-        const nextPaid = ex.paid ?? existing.paid;
+        const nextPaid = convertingToInvoice ? false : (ex.paid ?? existing.paid);
         if (isInvestment) {
             await this.assertInvestmentWallets(sourceWalletId, destinationWalletId, workspaceId, Boolean(nextPaid || newDate));
         }
@@ -226,6 +247,7 @@ export class ExpenseService {
             paid: nextPaid,
             walletId: sourceWalletId,
         });
+        const unpaidInvoice = becomingInvoice && !payment.paid;
 
         const reversed = await this.transferRepository.reverseByExpense(existing.id, workspaceId);
         if (!reversed && existing.paid && existing.walletId) {
@@ -242,19 +264,20 @@ export class ExpenseService {
             amount: newAmount, 
             date: payment.date, 
             dueDate: newDueDate, 
-            walletId: isInvestment ? sourceWalletId : payment.walletId,
+            walletId: isInvestment ? sourceWalletId : (unpaidInvoice ? null : payment.walletId),
             destinationWalletId,
             paymentMethodId: method?.id ?? null,
             categoryId: newCategoryId,
             paid: payment.paid,
             workspaceId,
             memberId: newMemberId,
+            purchasedAt,
+            monthStart: listedMonthStart(newDueDate, payment.date, ex.month, formatDateOnly(existing.monthStart)),
         });
 
         if (isInvestment && payment.paid && sourceWalletId && destinationWalletId) {
             await this.createInvestmentTransfer(
                 existing.id,
-                newName,
                 newAmount,
                 payment.date,
                 sourceWalletId,
@@ -378,7 +401,6 @@ export class ExpenseService {
                 destinationWalletId: row.destinationWalletId,
                 amount: Number(row.amount),
                 date: formatDateOnly(row.date) ?? format(new Date(), "yyyy-MM-dd"),
-                description: row.name,
                 workspaceId,
                 expenseId: row.id,
             });
@@ -462,7 +484,6 @@ export class ExpenseService {
                 const payDate = date ?? format(new Date(), "yyyy-MM-dd");
                 await this.createInvestmentTransfer(
                     existing.id,
-                    existing.name,
                     existing.amount,
                     payDate,
                     sourceWalletId!,
@@ -504,6 +525,7 @@ export class ExpenseService {
             });
         }
         const keepInvestmentWallets = reversed || existing.destinationWalletId != null;
+        const keepListedMonth = !formatDateOnly(existing.dueDate);
         return withDateOnly(await this.expenseRepository.updatePaidStatus(
             id,
             false,
@@ -511,6 +533,12 @@ export class ExpenseService {
             null,
             existing.paymentMethodId ?? null,
             keepInvestmentWallets ? existing.destinationWalletId ?? null : null,
+            null,
+            false,
+            keepListedMonth
+                ? preservedMonthStart(existing.dueDate, existing.date, existing.monthStart, existing.createdAt)
+                : null,
+            keepListedMonth,
         ));
     }
 
@@ -535,7 +563,6 @@ export class ExpenseService {
 
     private async createInvestmentTransfer(
         expenseId: number,
-        name: string,
         amount: number,
         date: string | null,
         sourceWalletId: number,
@@ -547,7 +574,6 @@ export class ExpenseService {
             destinationWalletId,
             amount,
             date: date ?? format(new Date(), "yyyy-MM-dd"),
-            description: name,
             workspaceId,
             expenseId,
         });

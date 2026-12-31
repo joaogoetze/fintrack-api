@@ -143,14 +143,6 @@ export class PaymentMethodService {
         return this.paymentMethodRepository.listActiveByWallet(walletId, workspaceId);
     }
 
-    async requireActive(id: number, workspaceId: number): Promise<PaymentMethod> {
-        const method = await this.paymentMethodRepository.getById(id, workspaceId);
-        if (!method) {
-            throw new AppError(400, "Método de pagamento não encontrado");
-        }
-        return method;
-    }
-
     private async ensureWalletKind(
         walletId: number,
         workspaceId: number,
@@ -248,7 +240,7 @@ export class PaymentMethodService {
     ): Promise<void> {
         const existing = await this.paymentMethodRepository.findActiveByWalletKind(walletId, kind, workspaceId);
         if (existing && existing.id !== ignoreId) {
-            const label = kind === "invoice" ? "Fatura" : "Imediato";
+            const label = kind === "invoice" ? "Crédito" : "Débito/Pix";
             throw new AppError(409, `Já existe ${label} nesta carteira`);
         }
     }

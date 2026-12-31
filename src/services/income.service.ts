@@ -6,6 +6,7 @@ import { filterByMember, materializeRecurring, toListResponse } from "../utils/t
 import { resolvePayment } from "../utils/paid";
 import { formatDateOnly, withDateOnly } from "../utils/dates";
 import { AppError } from "../utils/errors";
+import { listedMonthStart, preservedMonthStart } from "../utils/listedMonth";
 import { assertMemberInWorkspace } from "../utils/member";
 
 export class IncomeService {
@@ -63,6 +64,7 @@ export class IncomeService {
             projected: projected ?? Boolean(dueDate),
             workspaceId,
             memberId: resolvedMemberId,
+            monthStart: listedMonthStart(dueDate || null, payment.date, data.month),
         });
 
         if (payment.walletId && payment.paid) {
@@ -123,6 +125,7 @@ export class IncomeService {
             projected: i.projected ?? existing.projected ?? Boolean(newDueDate),
             workspaceId,
             memberId: newMemberId,
+            monthStart: listedMonthStart(newDueDate, payment.date, i.month, formatDateOnly(existing.monthStart)),
         });
 
         if (payment.paid && payment.walletId) {
@@ -149,9 +152,6 @@ export class IncomeService {
             if (!resolvedWalletId) {
                 throw new AppError(400, "Carteira é obrigatória ao marcar como recebido");
             }
-            if (!date) {
-                throw new AppError(400, "Data do recebimento é obrigatória");
-            }
             const updatedIncome = await this.incomeRepository.updatePaidStatus(
                 id,
                 true,
@@ -174,12 +174,17 @@ export class IncomeService {
                 operation: "expense"
             });
         }
+        const keepListedMonth = !formatDateOnly(existing.dueDate);
         return withDateOnly(await this.incomeRepository.updatePaidStatus(
             id,
             false,
             existing.walletId,
             null,
             null,
+            keepListedMonth
+                ? preservedMonthStart(existing.dueDate, existing.date, existing.monthStart, existing.createdAt)
+                : null,
+            keepListedMonth,
         ));
     }
 

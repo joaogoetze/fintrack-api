@@ -16,6 +16,7 @@ export type MaterializeInput = {
     recurringTransactionId?: number | null;
     memberId: number | null;
     projected?: boolean;
+    month?: string;
 };
 
 type ExistingTx = {
@@ -77,6 +78,7 @@ export async function materializeRecurring<T extends ExistingTx>(args: {
             paymentMethodId: recurringTx.paymentMethodId ?? null,
             recurringTransactionId: recurringTx.id,
             memberId: recurringTx.memberId ?? null,
+            month,
             ...(type === "income" ? { projected: true } : {}),
         });
         existing.push(created);

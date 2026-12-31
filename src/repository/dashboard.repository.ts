@@ -14,16 +14,16 @@ export class DashboardRepository {
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM expenses
                 WHERE expenses.workspace_id = $2
-                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) >= $1::date
-                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(expenses.due_date, expenses.date, expenses.month_start, expenses.created_at::date, now()::date) >= $1::date
+                AND COALESCE(expenses.due_date, expenses.date, expenses.month_start, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.deleted_at IS NULL
                 ${andMember("expenses")}
                 ) AS total_expenses,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM expenses
                 WHERE expenses.workspace_id = $2
-                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) >= $1::date
-                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(expenses.due_date, expenses.date, expenses.month_start, expenses.created_at::date, now()::date) >= $1::date
+                AND COALESCE(expenses.due_date, expenses.date, expenses.month_start, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.paid = true
                 AND expenses.deleted_at IS NULL
                 ${andMember("expenses")}
@@ -31,8 +31,8 @@ export class DashboardRepository {
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM expenses
                 WHERE expenses.workspace_id = $2
-                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) >= $1::date
-                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(expenses.due_date, expenses.date, expenses.month_start, expenses.created_at::date, now()::date) >= $1::date
+                AND COALESCE(expenses.due_date, expenses.date, expenses.month_start, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.paid = false
                 AND expenses.deleted_at IS NULL
                 ${andMember("expenses")}
@@ -41,24 +41,24 @@ export class DashboardRepository {
                 FROM expenses
                 WHERE expenses.workspace_id = $2
                 AND expenses.recurring_transaction_id IS NOT NULL
-                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) >= $1::date
-                AND COALESCE(expenses.due_date, expenses.date, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(expenses.due_date, expenses.date, expenses.month_start, expenses.created_at::date, now()::date) >= $1::date
+                AND COALESCE(expenses.due_date, expenses.date, expenses.month_start, expenses.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND expenses.deleted_at IS NULL
                 ${andMember("expenses")}
                 ) AS materialized_recurring_expenses,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
                 WHERE incomes.workspace_id = $2
-                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
-                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(incomes.due_date, incomes.date, incomes.month_start, incomes.created_at::date, now()::date) >= $1::date
+                AND COALESCE(incomes.due_date, incomes.date, incomes.month_start, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.deleted_at IS NULL
                 ${andMember("incomes")}
                 ) AS total_income,
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
                 WHERE incomes.workspace_id = $2
-                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
-                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(incomes.due_date, incomes.date, incomes.month_start, incomes.created_at::date, now()::date) >= $1::date
+                AND COALESCE(incomes.due_date, incomes.date, incomes.month_start, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.paid = true
                 AND incomes.deleted_at IS NULL
                 ${andMember("incomes")}
@@ -66,8 +66,8 @@ export class DashboardRepository {
                 (SELECT COALESCE(SUM(amount), 0)
                 FROM incomes
                 WHERE incomes.workspace_id = $2
-                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
-                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(incomes.due_date, incomes.date, incomes.month_start, incomes.created_at::date, now()::date) >= $1::date
+                AND COALESCE(incomes.due_date, incomes.date, incomes.month_start, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.paid = false
                 AND incomes.deleted_at IS NULL
                 ${andMember("incomes")}
@@ -76,8 +76,8 @@ export class DashboardRepository {
                 FROM incomes
                 WHERE incomes.workspace_id = $2
                 AND incomes.recurring_transaction_id IS NOT NULL
-                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
-                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(incomes.due_date, incomes.date, incomes.month_start, incomes.created_at::date, now()::date) >= $1::date
+                AND COALESCE(incomes.due_date, incomes.date, incomes.month_start, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.deleted_at IS NULL
                 ${andMember("incomes")}
                 ) AS materialized_recurring_income,
@@ -85,8 +85,8 @@ export class DashboardRepository {
                 FROM incomes
                 WHERE incomes.workspace_id = $2
                 AND incomes.projected = true
-                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) >= $1::date
-                AND COALESCE(incomes.due_date, incomes.date, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(incomes.due_date, incomes.date, incomes.month_start, incomes.created_at::date, now()::date) >= $1::date
+                AND COALESCE(incomes.due_date, incomes.date, incomes.month_start, incomes.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 AND incomes.deleted_at IS NULL
                 ${andMember("incomes")}
                 ) AS projected_income;
@@ -175,8 +175,8 @@ export class DashboardRepository {
                 WHERE ex.workspace_id = $2
                 AND ex.deleted_at IS NULL
                 AND ex.paid = true
-                AND COALESCE(ex.due_date, ex.date, ex.created_at::date, now()::date) >= $1::date
-                AND COALESCE(ex.due_date, ex.date, ex.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
+                AND COALESCE(ex.due_date, ex.date, ex.month_start, ex.created_at::date, now()::date) >= $1::date
+                AND COALESCE(ex.due_date, ex.date, ex.month_start, ex.created_at::date, now()::date) < ($1::date + INTERVAL '1 month')
                 ${andMember("ex")}
                 GROUP BY ex.category_id
             ) spent ON spent.category_id = c.id

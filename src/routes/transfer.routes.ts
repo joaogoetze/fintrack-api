@@ -10,3 +10,4 @@ const transferService = new TransferService(transferRepository);
 const transferController = new TransferController(transferService);
 
 transferRoutes.post("/", transferController.createTransfer);
+transferRoutes.delete("/:id", transferController.reverseTransfer);
