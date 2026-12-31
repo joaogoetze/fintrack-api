@@ -7,7 +7,7 @@ Formatos: mês yyyy-MM; data só-dia yyyy-MM-dd. amount é valor de lançamento;
 
 Vocabulário:
 - Categoria classifica despesa. Estimativa mensal (estimatedAmount na categoria) é o padrão. Estimativa deste mês é o teto do mês (set_month_estimate). O padrão vale só para meses que ainda não têm linha. Vazio no teto do mês grava sem teto e a abertura não recria a linha. Não é despesa e não mexe em carteira. No resumo, estimatedAmount/cap é o teto do mês. Restante = max(0, teto − gasto pago), só despesa paga, com instância de recorrente classificada. Lançamento a pagar não entra.
-- Método de pagamento: immediate e invoice ligam a uma carteira e só se criam ou removem em create_wallet / update_wallet (methods). O rótulo é o tipo e a carteira, sem nome próprio. immediate debita ao pagar. invoice é fatura: a compra não mexe no saldo. Investimento é único no espaço, não se cadastra, sempre aparece em list_payment_methods; origem e destino ficam na despesa (walletId e destinationWalletId). Conta no mês e ao pagar gera transferência.
+- Método de pagamento: immediate e invoice ligam a uma carteira e só se criam ou removem em create_wallet / update_wallet (methods). O rótulo é o tipo e a carteira, sem nome próprio. immediate debita ao pagar. invoice é fatura: a compra não mexe no saldo. Investimento é único no espaço, não se cadastra, sempre aparece em list_payment_methods; origem e destino ficam na despesa (walletId e destinationWalletId), obrigatórios ao pagar e opcionais no lançamento a pagar. Conta no mês e ao pagar gera transferência.
 - Não use "reserva" para planejamento de categoria. "Reserva de emergência" só como exemplo de transferência entre carteiras.
 - Vencimentos são lançamentos com data de vencimento no mês, não estimativas.
 - Recorrentes na aba Recorrentes são templates. A partir de é o mês no dia 1. Instâncias nascem ao abrir/listar o mês e herdam método (despesa) ou carteira (receita).
@@ -15,7 +15,7 @@ Vocabulário:
 Quando usar qual tool:
 - Visão do mês → get_month_summary. Pendências por data → get_month_dues.
 - Padrão da categoria → create_category ou update_category. Teto de um mês → set_month_estimate. Nunca create_expense para planejar teto.
-- Lançar gasto → create_expense com paymentMethodId. Imediato: a carteira sai do método. Fatura: purchasedAt e installmentCount, sem paid; amount é a parcela. Investimento: walletId (de onde sai) e destinationWalletId (para onde vai).
+- Lançar gasto → create_expense com paymentMethodId. Imediato: a carteira sai do método. Fatura: purchasedAt e installmentCount, sem paid; amount é a parcela. Investimento: walletId e destinationWalletId obrigatórios ao pagar.
 - Pagar despesa → set_expense_paid. settleInvoice paga toda a fatura do mesmo método e vencimento (antes: get_invoice_cycle). Investimento exige origem e destino.
 - Receber receita → set_income_paid com walletId. Receita não usa método.
 - Todo mês igual → create_recurring. Despesa leva paymentMethodId; receita leva walletId.
